@@ -7,17 +7,21 @@ the destination, which the apply guard refuses when it is inside a game.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
 
-from illusionforge.cards.apply import apply_to_file
+from illusionforge.cards.apply import apply_to_file, atomic_write
+from illusionforge.cards.edit import apply_spec
 from illusionforge.cards.load import load_card
 from illusionforge.library.index import load_index
 from illusionforge.library.match import rank
 from illusionforge.logutil import debug
 from illusionforge.paths import forge_root
 from illusionforge.spec.sliders import face_name_index
+
+MAX_COUNT = 20
 
 
 def spec_on_base(spec: dict[str, Any], summary: dict[str, Any]) -> dict[str, Any]:
@@ -46,48 +50,56 @@ def spec_on_base(spec: dict[str, Any], summary: dict[str, Any]) -> dict[str, Any
     return adjusted
 
 
+def _slug(source: Path) -> str:
+    return re.sub(r"[^\w\-]+", "-", source.stem, flags=re.UNICODE).strip("-")[:48] or "card"
+
+
 def _dest_for(source: Path, game: str, dest: str | None) -> Path:
     if dest:
         return Path(dest)
-    slug = re.sub(r"[^\w\-]+", "-", source.stem, flags=re.UNICODE).strip("-")[:48] or "card"
-    return forge_root() / "out" / "cards" / f"{game}-{slug}.png"
+    return forge_root() / "out" / "cards" / f"{game}-{_slug(source)}.png"
 
 
-def make_from_prompt(
-    prompt: str,
-    game: str | None = None,
-    dest: str | None = None,
-    limit: int = 8,
-    index: dict[str, Any] | None = None,
+def _apply_hit(
+    hit: dict[str, Any],
+    ranked: dict[str, Any],
+    dest: str | Path | None = None,
+    *,
+    approve_gamedir: bool = False,
+    dry_run: bool = False,
+    roots: list[Path] | None = None,
 ) -> dict[str, Any]:
-    """Write a card outside the game from the closest indexed character."""
-    index = load_index() if index is None else index
-    cards = index.get("cards") or []
-    if not cards:
-        raise ValueError("no card index; run illusionforge index")
-    ranked = rank(prompt, cards, index.get("personality_labels") or {}, game=game, limit=limit)
-    hits = ranked["hits"]
-    if not hits:
-        raise ValueError(f"no library card matched; searched {ranked['searched']} {ranked['game']} cards")
-    best = hits[0]
-    source = Path(str(best["path"]))
+    """Write (or, when dry_run, only preview) one ranked hit as a new card."""
+    source = Path(str(hit["path"]))
     card = load_card(source)
     summary = card.summary()
     spec = spec_on_base(ranked["spec"], summary)
-    target = _dest_for(source, str(summary.get("game") or ranked["game"]), dest)
-    report = apply_to_file(source, target, spec, existing=card)
+    game = str(summary.get("game") or ranked["game"])
+    target = _dest_for(source, game, str(dest) if dest else None)
+    # The sex the written card will carry: the spec wins, else the base card.
+    final_sex = spec.get("sex") if spec.get("sex") is not None else summary.get("sex")
+    if dry_run:
+        report = apply_spec(card, spec)
+        report["dry_run"] = True
+        report["written"] = False
+    else:
+        report = apply_to_file(source, target, spec, existing=card, approve_gamedir=approve_gamedir, roots=roots)
+        report["dry_run"] = False
+        report["written"] = True
     report["source"] = str(source)
     report["dest"] = str(target)
+    report["game"] = game
+    report["sex"] = final_sex
     report["match"] = {
-        "score": best["score"],
-        "reasons": best["reasons"],
+        "score": hit["score"],
+        "reasons": hit["reasons"],
         "confident": ranked["confident"],
-        "fullname": best.get("fullname") or "",
+        "fullname": hit.get("fullname") or "",
         "searched": ranked["searched"],
     }
     report["alternatives"] = [
-        {"path": hit["path"], "score": hit["score"], "fullname": hit.get("fullname") or "", "reasons": hit["reasons"]}
-        for hit in hits[1:4]
+        {"path": other["path"], "score": other["score"], "fullname": other.get("fullname") or "", "reasons": other["reasons"]}
+        for other in ranked["hits"][1:4]
     ]
     notes = list(report.get("notes") or [])
     notes.append("The base is a library card. Face phrases are added to that card's sliders. Its outfit is kept.")
@@ -96,5 +108,85 @@ def make_from_prompt(
         notes.append("No character name or type matched. The card is the nearest sex, color, or height hit.")
     report["notes"] = notes
     report["visual_checked"] = False
-    debug(f"make source={source} dest={target} confident={ranked['confident']} score={best['score']}")
+    debug(f"make source={source} dest={target} dry_run={dry_run} confident={ranked['confident']} score={hit['score']}")
     return report
+
+
+def make_from_prompt(
+    prompt: str,
+    game: str | None = None,
+    dest: str | None = None,
+    limit: int = 8,
+    index: dict[str, Any] | None = None,
+    *,
+    approve_gamedir: bool = False,
+    dry_run: bool = False,
+    roots: list[Path] | None = None,
+) -> dict[str, Any]:
+    """Write a card outside the game from the closest indexed character.
+
+    ``approve_gamedir`` is a library-level switch for the export command;
+    the ``make`` CLI does not expose it. With ``dry_run`` nothing is written
+    and the report shows the spec that would be applied to the chosen base.
+    """
+    index = load_index() if index is None else index
+    cards = index.get("cards") or []
+    if not cards:
+        raise ValueError("no card index; run illusionforge index")
+    ranked = rank(prompt, cards, index.get("personality_labels") or {}, game=game, limit=limit)
+    hits = ranked["hits"]
+    if not hits:
+        raise ValueError(f"no library card matched; searched {ranked['searched']} {ranked['game']} cards")
+    return _apply_hit(hits[0], ranked, dest, approve_gamedir=approve_gamedir, dry_run=dry_run, roots=roots)
+
+
+def make_many_from_prompt(
+    prompt: str,
+    game: str | None = None,
+    dest_dir: str | Path | None = None,
+    count: int = 3,
+    *,
+    index: dict[str, Any] | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Write ``count`` variants, one per closest distinct library card.
+
+    Each variant starts from the next closest base card, so outfits and any
+    colors the prompt does not name differ between variants; fields the
+    prompt does name are applied to every variant. Files are numbered, and
+    a batch manifest JSON listing every card is written into the output
+    folder (not with ``dry_run``).
+    """
+    if not isinstance(count, int) or isinstance(count, bool) or count < 1 or count > MAX_COUNT:
+        raise ValueError(f"count must be between 1 and {MAX_COUNT}")
+    index = load_index() if index is None else index
+    cards = index.get("cards") or []
+    if not cards:
+        raise ValueError("no card index; run illusionforge index")
+    ranked = rank(prompt, cards, index.get("personality_labels") or {}, game=game, limit=count)
+    hits = ranked["hits"]
+    if len(hits) < count:
+        raise ValueError(
+            f"only {len(hits)} distinct library cards matched; asked for {count} variants "
+            f"(searched {ranked['searched']} {ranked['game']} cards)"
+        )
+    out_dir = Path(dest_dir) if dest_dir else forge_root() / "out" / "cards"
+    reports: list[dict[str, Any]] = []
+    for position, hit in enumerate(hits[:count], start=1):
+        hit_game = str(hit.get("game") or ranked["game"])
+        target = out_dir / f"{hit_game}-{_slug(Path(str(hit['path'])))}-{position:02d}.png"
+        reports.append(_apply_hit(hit, ranked, target, dry_run=dry_run))
+    manifest: dict[str, Any] = {
+        "prompt": prompt,
+        "game": ranked["game"],
+        "count": len(reports),
+        "dry_run": dry_run,
+        "cards": reports,
+        "visual_checked": False,
+    }
+    manifest_path: Path | None = None
+    if not dry_run:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        manifest_path = out_dir / "illusionforge-batch-manifest.json"
+        atomic_write(manifest_path, json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))
+    return {**manifest, "manifest": str(manifest_path) if manifest_path else None}

@@ -1,8 +1,9 @@
 """Command line for Illusion Forge.
 
-Card output goes to the path you pass. A path inside a game install is refused
-unless --approve-gamedir is present. install-bridge copies the DLL only with
---approve. Debug lines go to local/logs/illusionforge.log when
+Card output goes to the path you pass. A path inside a game install is
+refused by ``make``/``apply`` and the MCP tools; only ``apply``, ``export``
+and ``install-card`` take --approve-gamedir. install-bridge copies the DLL
+only with --approve. Debug lines go to local/logs/illusionforge.log when
 ILLUSIONFORGE_DEBUG=1.
 """
 
@@ -24,10 +25,12 @@ from illusionforge.cards.sniff import sniff_path
 from illusionforge.discover import discover_games, doctor
 from illusionforge.mcp.server import capabilities, serve
 from illusionforge.paths import forge_root
+from illusionforge.library.export import export_from_prompt, install_card
 from illusionforge.library.index import build_index, load_index
-from illusionforge.library.make import make_from_prompt
+from illusionforge.library.make import make_from_prompt, make_many_from_prompt
 from illusionforge.library.match import rank
 from illusionforge.spec.compile import compile_prompt
+from illusionforge.spec.describe import describe_card
 from illusionforge.spec.sliders import face_table
 
 
@@ -143,8 +146,10 @@ def build_parser() -> argparse.ArgumentParser:
     make_cmd = sub.add_parser("make", help="copy the closest library card and apply the prompt")
     make_cmd.add_argument("prompt")
     make_cmd.add_argument("--game", choices=("kk", "hs2"))
-    make_cmd.add_argument("--dest")
-    make_cmd.set_defaults(func=lambda a: (_print(make_from_prompt(a.prompt, a.game, a.dest)) or 0))
+    make_cmd.add_argument("--dest", help="output card file, or output directory when --count > 1")
+    make_cmd.add_argument("--count", type=int, default=1, help="write this many variants from distinct base cards (max 20)")
+    make_cmd.add_argument("--dry-run", action="store_true", help="show the chosen base and spec without writing a card")
+    make_cmd.set_defaults(func=_cmd_make)
 
     compile_cmd = sub.add_parser("compile", help="turn a prompt into a spec without calling a model")
     compile_cmd.add_argument("prompt")
@@ -161,6 +166,25 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.set_defaults(func=lambda a: (_print(apply_to_file(
         a.source, a.dest, _load_spec(a), approve_gamedir=a.approve_gamedir
     )) or 0))
+
+    describe_cmd = sub.add_parser("describe", help="describe a card as prompt words plus an exact spec")
+    describe_cmd.add_argument("path")
+    describe_cmd.set_defaults(func=lambda a: (_print(describe_card(a.path)) or 0))
+
+    export_cmd = sub.add_parser("export", help="make a card and install it into the game's character folder")
+    export_cmd.add_argument("prompt")
+    export_cmd.add_argument("--game", choices=("kk", "hs2"))
+    export_cmd.add_argument("--approve-gamedir", action="store_true", help="required to write into the game folder (not needed with --dry-run)")
+    export_cmd.add_argument("--overwrite", action="store_true", help="replace the destination card if it already exists")
+    export_cmd.add_argument("--dry-run", action="store_true", help="show the base card and game destination without writing")
+    export_cmd.set_defaults(func=_cmd_export)
+
+    install_cmd = sub.add_parser("install-card", help="copy a card file into the game's character folder")
+    install_cmd.add_argument("path")
+    install_cmd.add_argument("--game", choices=("kk", "hs2"))
+    install_cmd.add_argument("--approve-gamedir", action="store_true", help="required to write into the game folder")
+    install_cmd.add_argument("--overwrite", action="store_true", help="replace the destination card if it already exists")
+    install_cmd.set_defaults(func=_cmd_install_card)
 
     bridge = sub.add_parser("bridge", help="send one command to the localhost maker bridge")
     bridge.add_argument("op", choices=("ping", "status", "apply", "dump_catalog", "screenshot"))
@@ -179,6 +203,40 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("mcp", help="speak MCP on stdin/stdout").set_defaults(func=lambda _a: serve())
     return parser
+
+
+def _cmd_make(args: argparse.Namespace) -> int:
+    if args.count < 1:
+        raise ValueError("--count must be at least 1")
+    if args.count > 1:
+        if args.dest and Path(args.dest).suffix.lower() == ".png":
+            raise ValueError("--dest is a card file; for --count > 1 pass a directory as --dest or omit it")
+        report = make_many_from_prompt(args.prompt, args.game, args.dest, count=args.count, dry_run=args.dry_run)
+    else:
+        report = make_from_prompt(args.prompt, args.game, args.dest, dry_run=args.dry_run)
+    _print(report)
+    return 0
+
+
+def _cmd_export(args: argparse.Namespace) -> int:
+    """Make a card and install it into the game. Requires --approve-gamedir."""
+    if not args.dry_run and not args.approve_gamedir:
+        print("refusing to write into a game folder without --approve-gamedir", file=sys.stderr)
+        return 2
+    _print(export_from_prompt(
+        args.prompt, args.game,
+        approve_gamedir=args.approve_gamedir, overwrite=args.overwrite, dry_run=args.dry_run,
+    ))
+    return 0
+
+
+def _cmd_install_card(args: argparse.Namespace) -> int:
+    """Copy a card into the game character folder. Requires --approve-gamedir."""
+    if not args.approve_gamedir:
+        print("refusing to copy into the game without --approve-gamedir", file=sys.stderr)
+        return 2
+    _print(install_card(args.path, approve_gamedir=True, game=args.game, overwrite=args.overwrite))
+    return 0
 
 
 def _cmd_match(args: argparse.Namespace) -> int:

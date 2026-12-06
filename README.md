@@ -28,7 +28,7 @@ maker screenshot. The forge does not ship game files.
 - **Cards read and written safely.** A card is identified from the marker after the PNG `IEND` chunk. Koikatsu cards go through [kkloader](https://pypi.org/project/kkloader/); Honey Select 2 cards through the header described in [docs/CARD-FORMAT.md](docs/CARD-FORMAT.md). Edits are written to a temp file and swapped in, and a load that changes nothing writes the original bytes.
 - **Your own library as the base.** `index` reads every card under the games' `UserData/chara`, and `match` and `make` search it by file name, character name, stock personality, and hair, eye and skin color. A name that is not installed returns no card instead of a random neighbour.
 - **Edits, not resets.** Face phrases are deltas on the chosen card's sliders. Its outfit is kept. Hair, eye, eyebrow and skin colors, Koikatsu height, name and sex are written only when the card has that field.
-- **Game folders stay read-only.** `make` always refuses a destination inside a game install, and `apply` refuses one unless you pass `--approve-gamedir`. The MCP `illusion_apply` tool cannot set that override at all.
+- **Game folders stay read-only.** `make` always refuses a destination inside a game install. Writing into a game folder happens only through `apply`, `export` or `install-card` with `--approve-gamedir`, and `export`/`install-card` refuse an existing destination unless you also pass `--overwrite`. The MCP tools cannot set that override at all.
 - **A live maker bridge.** The plugin listens on `127.0.0.1:47331` and applies a spec by reflection while the character maker is open. It is installed only with `install-bridge --approve`.
 - **JSON and MCP.** Every command prints JSON, and `illusionforge mcp` speaks MCP on stdin/stdout with the same operations.
 
@@ -72,6 +72,10 @@ illusionforge doctor
 illusionforge index                         # once, and after adding cards
 illusionforge match "koikatsu gyaru"
 illusionforge make "honey select 2 named \"Aoi Tanaka\" with blue eyes"
+illusionforge make "koikatsu woman with black hair" --count 3 --dry-run
+illusionforge describe out\cards\kk-Gyaru.png
+illusionforge export "honey select 2 woman with blue eyes" --dry-run
+illusionforge export "honey select 2 woman with blue eyes" --approve-gamedir
 illusionforge compile "koikatsu tall woman with black hair"
 illusionforge apply --source card.png --dest out\card.png --spec spec.json
 ```
@@ -99,7 +103,10 @@ data behind it and does not re-render the picture:
 | `sliders` | Prints the Honey Select 2 face slider names and indexes |
 | `index [--game kk\|hs2]` | Reads installed cards into the local search cache |
 | `match PROMPT [--game] [--limit N]` | Closest installed cards, with the reasons for each score |
-| `make PROMPT [--game] [--dest PATH]` | Copies the closest card and applies the prompt on top |
+| `make PROMPT [--game] [--dest PATH] [--count N] [--dry-run]` | Copies the closest card and applies the prompt on top. `--count` writes variants from distinct base cards into a directory, with a batch manifest |
+| `describe CARD` | Prompt words plus the exact spec stored on a card, for AI round-trips |
+| `export PROMPT [--game] --approve-gamedir [--overwrite] [--dry-run]` | Makes a card and installs it into the game's character folder |
+| `install-card CARD [--game] --approve-gamedir [--overwrite]` | Copies a card you already made into the game's character folder |
 | `compile PROMPT [--game]` | Turns a prompt into a spec without calling a model |
 | `apply --source CARD --dest PATH [--spec F \| --prompt P] [--approve-gamedir]` | Writes a changed card, outside the game unless approved |
 | `bridge ping\|status\|apply\|dump_catalog\|screenshot [--payload F]` | Sends one command to the maker plugin on localhost |
@@ -107,7 +114,7 @@ data behind it and does not re-render the picture:
 | `install-bridge --game kk\|hs2 --approve` | Copies the plugin into the game; refuses without `--approve` |
 | `mcp` | MCP server on stdin/stdout |
 
-![Terminal: illusionforge compile "koikatsu tall woman with black hair" returns a Koikatsu spec with height 0.85, hair color 0.05 and sex 1, noting it is not a claim the character looks like the prompt; illusionforge capabilities reports version 1.0.2, lists Material Editor, ABMX bone sliders, overlay textures, modded clothing ids and appearance claims as not in this version, and visual_checked false](docs/presentation/screenshot-compile.png)
+![Terminal: illusionforge compile "koikatsu tall woman with black hair" returns a Koikatsu spec with height 0.85, hair color 0.05 and sex 1, noting it is not a claim the character looks like the prompt; illusionforge capabilities reports its version, lists Material Editor, ABMX bone sliders, overlay textures, modded clothing ids and appearance claims as not in this version, and visual_checked false](docs/presentation/screenshot-compile.png)
 
 ### What it does not do
 
@@ -120,6 +127,8 @@ data behind it and does not re-render the picture:
 - The only named body slider is Koikatsu height, `shapeValueBody` index 0
 - Material Editor, ABMX, and overlay textures are not applied
 - No maker screenshot has been reviewed. Responses keep `visual_checked` false
+- An `export`/`install-card` write into a real game folder has not been run yet: both were tested against a fake game root in a temp folder, and against the installed games only `--dry-run` previews ran (1.1.0)
+- `export` and `install-card` are CLI-only. No MCP tool can write inside a game folder
 
 ## Maker plugin
 

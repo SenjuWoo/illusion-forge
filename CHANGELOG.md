@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
-- README: `make` has no `--approve-gamedir` flag and always refuses a destination inside a game install; only `apply` takes the override.
+- README: `make` has no `--approve-gamedir` flag and always refuses a destination inside a game install; the override exists only on `apply`, `export` and `install-card`, and the MCP tools cannot set it.
+- `export PROMPT --approve-gamedir` makes a card from a prompt and installs it straight into the game's `UserData/chara/female` or `male` folder, chosen by the sex the written card carries. An existing destination is refused unless `--overwrite` is passed. `--dry-run` shows the base card and the game destination without writing anything.
+- `install-card CARD --approve-gamedir` copies a card you already made into the matching game folder, with the same existing-destination refusal unless `--overwrite`.
+- `make --dry-run` previews the chosen base card and the exact spec that would be applied, writing nothing. `make --count N` (up to 20) writes one variant per closest distinct library card into an output directory, with an `illusionforge-batch-manifest.json` listing every card.
+- `describe CARD` is the inverse of `compile`: it returns prompt words built from the card plus a spec carrying the card's exact slider and color values, for AI round-trips. The MCP server gains `illusion_describe`, and `illusion_make` gains `count` and `dry_run`. The MCP tools still cannot write inside a game folder.
 
 ## 1.0.2
 

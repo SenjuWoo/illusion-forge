@@ -2,7 +2,7 @@
 
 ## Automated
 
-- `python -m unittest discover -s tests -q` with `PYTHONPATH=src` covers card sniffing, the phrase table, temporary card edits, the game-folder write guard, the bridge client, MCP framing, and library ranking.
+- `python -m unittest discover -s tests -q` with `PYTHONPATH=src` covers card sniffing, the phrase table, temporary card edits, the game-folder write guard, the bridge client, MCP framing, library ranking, `describe`, batch/dry-run `make`, and `export`/`install-card` against a fake game root in a temp folder.
 - Tests that open a real card run only when that card is installed. A checkout with no game configured skips them.
 - `dotnet run --project plugins/JsonMini.Tests -c Release` checks the JSON reader compiled into the plugin. Exit 0 prints `jsonmini ok`.
 - Continuous integration runs the Python suite on Ubuntu and Windows, and the JSON self-test on Ubuntu. It does not build the BepInEx plugin, because that build references the game's own assemblies.
@@ -16,6 +16,7 @@
 - `make` copies a library card outside the game and leaves the source file's hash unchanged.
 - `make "honey select 2 woman with blue eyes"` writes `pupil[0].pupilColor` and `pupil[1].pupilColor` on the copy of a stock card, and the copy reads back with that eye color (1.0.2).
 - The maker plugin compiles for both games with the `pupilColor` fallback. It has not been loaded in a running maker.
+- `describe` on an installed Koikatsu card, `make --count 3 --dry-run`, and `export --dry-run` for Honey Select 2 (1.1.0) ran read-only against the installed games: previews only, no card written into either game folder.
 
 ## Not covered
 

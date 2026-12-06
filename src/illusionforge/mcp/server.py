@@ -18,11 +18,12 @@ from illusionforge.cards.load import load_card
 from illusionforge.cards.sniff import sniff_path
 from illusionforge.discover import doctor
 from illusionforge.library.index import build_index, load_index
-from illusionforge.library.make import make_from_prompt
+from illusionforge.library.make import make_from_prompt, make_many_from_prompt
 from illusionforge.library.match import rank
 from illusionforge.logutil import debug
 from illusionforge.paths import forge_root
 from illusionforge.spec.compile import compile_prompt
+from illusionforge.spec.describe import describe_card
 from illusionforge.spec.sliders import face_table, slider_rows
 
 PROTOCOL = "2024-11-05"
@@ -33,7 +34,7 @@ def capabilities() -> dict[str, Any]:
         "forge": "illusionforge",
         "version": __version__,
         "games": ["kk", "hs2"],
-        "offline": ["doctor", "sniff", "inspect", "compile", "apply", "sliders", "index", "match", "make"],
+        "offline": ["doctor", "sniff", "inspect", "describe", "compile", "apply", "sliders", "index", "match", "make", "export", "install-card"],
         "library": "index reads UserData/chara and make copies the closest card, then applies only the prompt's differences. The outfit on that card is kept.",
         "maker_bridge": ["ping", "status", "apply", "dump_catalog", "screenshot"],
         "face_sliders": {
@@ -66,6 +67,7 @@ def tool_list() -> list[dict[str, Any]]:
         _tool("illusion_capabilities", "List what this forge can change and what it leaves alone.", {}, []),
         _tool("illusion_sniff", "Read the marker after the PNG and name the game.", {"path": {"type": "string"}}, ["path"]),
         _tool("illusion_inspect", "Summarize a character card without writing it.", {"path": {"type": "string"}}, ["path"]),
+        _tool("illusion_describe", "Describe a card as prompt words plus the exact spec values stored on it. Does not write.", {"path": {"type": "string"}}, ["path"]),
         _tool(
             "illusion_compile",
             "Compile an English prompt into a spec. This does not call a model.",
@@ -105,8 +107,8 @@ def tool_list() -> list[dict[str, Any]]:
         ),
         _tool(
             "illusion_make",
-            "Copy the closest library card outside the game and apply the prompt. Face phrases move that card's sliders. Its outfit is kept.",
-            {"prompt": {"type": "string"}, "game": {"type": "string"}, "dest": {"type": "string"}},
+            "Copy the closest library card outside the game and apply the prompt. Face phrases move that card's sliders. Its outfit is kept. Set count above 1 for variants from distinct base cards, or dry_run to preview without writing.",
+            {"prompt": {"type": "string"}, "game": {"type": "string"}, "dest": {"type": "string"}, "count": {"type": "integer"}, "dry_run": {"type": "boolean"}},
             ["prompt"],
         ),
     ]
@@ -140,6 +142,8 @@ def call_tool(name: str, args: dict[str, Any] | None) -> Any:
         return sniff_path(args["path"])
     if name == "illusion_inspect":
         return load_card(args["path"]).summary()
+    if name == "illusion_describe":
+        return describe_card(args["path"])
     if name == "illusion_compile":
         return compile_prompt(str(args["prompt"]), args.get("game"))
     if name == "illusion_apply":
@@ -161,7 +165,10 @@ def call_tool(name: str, args: dict[str, Any] | None) -> Any:
         ranked.pop("spec", None)
         return ranked
     if name == "illusion_make":
-        return make_from_prompt(str(args["prompt"]), args.get("game"), args.get("dest"))
+        count = int(args.get("count") or 1)
+        if count > 1:
+            return make_many_from_prompt(str(args["prompt"]), args.get("game"), args.get("dest"), count=count, dry_run=bool(args.get("dry_run")))
+        return make_from_prompt(str(args["prompt"]), args.get("game"), args.get("dest"), dry_run=bool(args.get("dry_run")))
     raise KeyError(name)
 
 

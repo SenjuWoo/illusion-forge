@@ -245,7 +245,7 @@ def doctor() -> dict[str, Any]:
         "tools": discover_tools(),
         "bridge_port_default": 47331,
         "notes": [
-            "Card writes stay outside the game folder unless apply is given an explicit destination and --approve-gamedir.",
+            "Card writes stay outside the game folder unless apply, export or install-card is given an explicit destination and --approve-gamedir.",
             "The maker bridge is a separate DLL. doctor does not launch the game and does not copy that DLL in.",
         ],
     }
