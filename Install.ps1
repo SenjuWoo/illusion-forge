@@ -53,7 +53,8 @@ if (-not (Test-Path -LiteralPath $Python)) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-& $Python -c "import kkloader, PIL" 2>$null
+# find_spec prints nothing, so Windows PowerShell 5.1 has no stderr to turn into an error.
+& $Python -c "import importlib.util as u, sys; sys.exit(0 if all(u.find_spec(m) for m in ('kkloader', 'PIL')) else 1)"
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Installing kkloader and Pillow into .venv"
     & $Python -m pip install --disable-pip-version-check -r (Join-Path $Root "requirements.txt")
