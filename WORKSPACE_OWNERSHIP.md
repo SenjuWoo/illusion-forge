@@ -1,8 +1,8 @@
 # Workspace ownership
 
 - Project root: `.` (this file's directory; one owner shared by every agent).
-- Active source: `.` (Illusion Forge 1.1.0, this directory). No snapshot folders.
-- Versioning: semver in `VERSION` and `src/illusionforge/__init__.py`. Local only until a remote is requested.
+- Active source: `.` (Illusion Forge 1.2.0, this directory). No snapshot folders.
+- Versioning: semver in `VERSION`, `src/illusionforge/__init__.py` and `pyproject.toml`. Releases follow `docs/RELEASE.md`.
 - Repository: public GitHub remote `origin` at SenjuWoo/illusion-forge. Default branch `main`.
 - Publication intent: public GitHub repository SenjuWoo/illusion-forge, MIT licence. Game installs, local indexes, and `illusionforge.local.json` stay untracked.
 - Explicit GitHub publication: public and MIT for original work by default, subject to rights/platform terms; preserve existing licences. Generic publication uses the appropriate destination (Nexus for Skyrim); do not create duplicate source hosting for mods needing no compilation.

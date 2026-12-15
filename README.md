@@ -30,7 +30,7 @@ maker screenshot. The forge does not ship game files.
 - **Edits, not resets.** Face phrases are deltas on the chosen card's sliders. Its outfit is kept. Hair, eye, eyebrow and skin colors, Koikatsu height, name and sex are written only when the card has that field.
 - **Game folders stay read-only.** `make` always refuses a destination inside a game install. Writing into a game folder happens only through `apply`, `export` or `install-card` with `--approve-gamedir`, and `export`/`install-card` refuse an existing destination unless you also pass `--overwrite`. The MCP tools cannot set that override at all.
 - **A live maker bridge.** The plugin listens on `127.0.0.1:47331` and applies a spec by reflection while the character maker is open. It is installed only with `install-bridge --approve`.
-- **JSON and MCP.** Every command prints JSON, and `illusionforge mcp` speaks MCP on stdin/stdout with the same operations.
+- **JSON and MCP.** Every command prints JSON, and `illusion-forge mcp` speaks MCP on stdin/stdout with the same operations.
 
 ![Terminal: illusionforge doctor finds Koikatsu and Honey Select 2 with their plugin API, BepInEx and UnityEngine present and no missing games; illusionforge match "koikatsu gyaru" searches 1405 Koikatsu cards and returns the stock Gyaru card (Maiko Yamamoto) with score 140 for its filename and Gyaru personality, marked confident](docs/presentation/screenshot-doctor-match.png)
 
@@ -38,7 +38,7 @@ maker screenshot. The forge does not ship game files.
 
 Requirements:
 
-- Python 3.10 or newer
+- Python 3.11 or newer for the Windows launcher (the package itself runs on 3.10+)
 - A local install of Koikatsu, Honey Select 2, or both, to index or edit real cards
 - .NET SDK 10 and BepInEx in the game, to build the maker plugin
 - Windows for the plugin. Card reading and writing and the prompt compiler run on any system Python supports
@@ -46,15 +46,17 @@ Requirements:
 ```text
 git clone https://github.com/SenjuWoo/illusion-forge
 cd illusion-forge
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -e .
-.venv\Scripts\illusionforge.exe doctor
+powershell -NoProfile -ExecutionPolicy Bypass -File Install.ps1
+forge.cmd doctor
 ```
 
-On Windows, `forge.cmd <command>` runs the same CLI from that `.venv`, and
-`START-HERE.bat` runs `doctor`. From a checkout without installing the console
-script, `python forge.py <command>` is the same command; `pip install -r
-requirements.txt` with `PYTHONPATH=src` also works. Release wheels are on the
+`Install.ps1` creates `.venv` with kkloader and Pillow, copies the agent skill,
+runs `forge.cmd verify --quick`, builds the maker plugin when dotnet and a game
+with BepInEx are present, and runs `doctor`. It never copies the plugin into a
+game unless you pass `-Approve -Game kk|hs2`. `forge.cmd <command>` runs the
+CLI from that `.venv`, and `START-HERE.bat` runs `doctor`. Elsewhere,
+`python -m venv .venv` and `pip install -e .` give the `illusion-forge` command.
+Release wheels are on the
 [releases page](https://github.com/SenjuWoo/illusion-forge/releases).
 
 Point the forge at each game with one of these, in this order:
@@ -68,16 +70,16 @@ No install path is built into the package.
 ## A short tour
 
 ```text
-illusionforge doctor
-illusionforge index                         # once, and after adding cards
-illusionforge match "koikatsu gyaru"
-illusionforge make "honey select 2 named \"Aoi Tanaka\" with blue eyes"
-illusionforge make "koikatsu woman with black hair" --count 3 --dry-run
-illusionforge describe out\cards\kk-Gyaru.png
-illusionforge export "honey select 2 woman with blue eyes" --dry-run
-illusionforge export "honey select 2 woman with blue eyes" --approve-gamedir
-illusionforge compile "koikatsu tall woman with black hair"
-illusionforge apply --source card.png --dest out\card.png --spec spec.json
+illusion-forge doctor
+illusion-forge index                         # once, and after adding cards
+illusion-forge match "koikatsu gyaru"
+illusion-forge make "honey select 2 named \"Aoi Tanaka\" with blue eyes"
+illusion-forge make "koikatsu woman with black hair" --count 3 --dry-run
+illusion-forge describe out\cards\kk-Gyaru.png
+illusion-forge export "honey select 2 woman with blue eyes" --dry-run
+illusion-forge export "honey select 2 woman with blue eyes" --approve-gamedir
+illusion-forge compile "koikatsu tall woman with black hair"
+illusion-forge apply --source card.png --dest out\card.png --spec spec.json
 ```
 
 `make` writes the card under `out/cards` unless you pass `--dest`. `index`
@@ -96,8 +98,10 @@ data behind it and does not re-render the picture:
 
 | Command | Does |
 |---|---|
-| `doctor` | Finds the games, their BepInEx and plugin API, and nearby card tools |
-| `capabilities` | What this version will and will not change |
+| `doctor` | Finds the games, their BepInEx and plugin API, and nearby card tools; reports forge health, warnings with fixes, and installed-skill drift |
+| `capabilities [--full]` | Commands, exit codes, and what this version will and will not change |
+| `plan REQUEST` | Routes a plain-language request to the commands that fit |
+| `verify [--quick]` | The local gate: unit tests plus the JsonMini self-test (`--quick` skips dotnet) |
 | `sniff CARD` | Names the game from the marker after `IEND` |
 | `inspect CARD` | Summarizes a card: name, sex, personality, slider counts, colors, blocks |
 | `sliders` | Prints the Honey Select 2 face slider names and indexes |
@@ -112,7 +116,11 @@ data behind it and does not re-render the picture:
 | `bridge ping\|status\|apply\|dump_catalog\|screenshot [--payload F]` | Sends one command to the maker plugin on localhost |
 | `build-bridge` | Compiles the plugin against each installed game and runs the JSON self-test |
 | `install-bridge --game kk\|hs2 --approve` | Copies the plugin into the game; refuses without `--approve` |
-| `mcp` | MCP server on stdin/stdout |
+| `mcp` | MCP server on stdin/stdout, newline-delimited JSON |
+
+Every command takes `--json` (output is always JSON, compact when piped). A
+failure is one JSON object with `error`, `message`, `fix` and `next`. Exit
+codes: 0 ok, 1 failed, 2 usage error or refused write, 4 missing dependency.
 
 ![Terminal: illusionforge compile "koikatsu tall woman with black hair" returns a Koikatsu spec with height 0.85, hair color 0.05 and sex 1, noting it is not a claim the character looks like the prompt; illusionforge capabilities reports its version, lists Material Editor, ABMX bone sliders, overlay textures, modded clothing ids and appearance claims as not in this version, and visual_checked false](docs/presentation/screenshot-compile.png)
 
@@ -132,15 +140,15 @@ data behind it and does not re-render the picture:
 
 ## Maker plugin
 
-`illusionforge build-bridge` compiles `plugins/MakerBridge` against each
+`illusion-forge build-bridge` compiles `plugins/MakerBridge` against each
 installed game and runs the JSON self-test. The DLL is written to
 `build/bridge/kk` or `build/bridge/hs2`. It is not copied into the game.
 A release that changes the plugin also carries a prebuilt `IllusionForge-<version>-maker-bridge.zip`.
 
-`illusionforge install-bridge --game kk --approve` copies it to
+`illusion-forge install-bridge --game kk --approve` copies it to
 `BepInEx\plugins\IllusionForge`. Without `--approve` the command refuses.
 
-With the game open in the character maker, `illusionforge bridge ping` talks to
+With the game open in the character maker, `illusion-forge bridge ping` talks to
 `127.0.0.1:47331`. The plugin does not listen on any other address. Details are
 in [docs/MAKER-BRIDGE.md](docs/MAKER-BRIDGE.md).
 
@@ -156,12 +164,11 @@ in [docs/MAKER-BRIDGE.md](docs/MAKER-BRIDGE.md).
 ## Development
 
 ```text
-set PYTHONPATH=src
-python -m unittest discover -s tests -q
-dotnet run --project plugins/JsonMini.Tests -c Release
+forge.cmd verify            # unit tests plus the JsonMini self-test
+forge.cmd verify --quick    # unit tests only
 ```
 
-`Run-Tests.bat` runs the Python suite from the `.venv`. Card round-trips run
+`Run-Tests.bat` is the same gate. Card round-trips run
 only when a game install is configured; a checkout without one skips those
 tests. CI runs the Python suite on Ubuntu and Windows and the JSON self-test on
 Ubuntu.

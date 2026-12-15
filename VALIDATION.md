@@ -2,10 +2,11 @@
 
 ## Automated
 
-- `python -m unittest discover -s tests -q` with `PYTHONPATH=src` covers card sniffing, the phrase table, temporary card edits, the game-folder write guard, the bridge client, MCP framing, library ranking, `describe`, batch/dry-run `make`, and `export`/`install-card` against a fake game root in a temp folder.
+- `illusion-forge verify` runs the unit suite and the JsonMini self-test; `--quick` runs the suite only.
+- The suite covers card sniffing, the phrase table (including girl/boy/guy as sex words), temporary card edits, the game-folder write guard, the bridge client, the MCP stdio handshake in both newline-delimited JSON and Content-Length framing, library ranking, `describe`, batch/dry-run `make`, `export`/`install-card` against a fake game root in a temp folder, and the agent contract: `--json` usage envelopes and exit codes, listing byte ceilings, documented commands that exist, doctor skill drift by content hash, the companion manifest, the launcher without `.venv`, matching version files, and the public-text guard.
 - Tests that open a real card run only when that card is installed. A checkout with no game configured skips them.
 - `dotnet run --project plugins/JsonMini.Tests -c Release` checks the JSON reader compiled into the plugin. Exit 0 prints `jsonmini ok`.
-- Continuous integration runs the Python suite on Ubuntu and Windows, and the JSON self-test on Ubuntu. It does not build the BepInEx plugin, because that build references the game's own assemblies.
+- Continuous integration runs the Python suite on Ubuntu (3.12) and Windows (3.12 and 3.14), and the JSON self-test on Ubuntu. It does not build the BepInEx plugin, because that build references the game's own assemblies.
 
 ## Checked by hand against installed cards
 

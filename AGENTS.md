@@ -1,14 +1,37 @@
 # Agents
 
-This directory is the Illusion Forge source. Game installs are read-only unless the operator passes `--approve-gamedir` or `install-bridge --approve`.
+Illusion Forge edits Koikatsu and Honey Select 2 character cards from a prompt. This file is the one home of the agent contract; `CLAUDE.md` points here.
 
-- Read `STATE.md` before changing behavior.
-- Do not invent slider indexes, clothing ids, or ChaControl method signatures. Read the card, `illusionforge sliders`, or the live bridge, then use that.
-- Named face sliders belong to Honey Select 2. Koikatsu face edits use a numeric index inside that card's face length.
-- The only named body slider is Koikatsu `height` (`shapeValueBody` index 0).
+## Entry
+
+- `illusion-forge <command>` on PATH, or `forge.cmd <command>` from this checkout. Both run `.venv` (made by `Install.ps1`). `forge.py` runs only under that venv's Python; under system Python it lacks kkloader and exits 4.
+- Start with `illusion-forge doctor`, then `illusion-forge plan "<request>"`. `illusion-forge capabilities` lists every command and exit code (`--full` adds usage).
+- Gate: `illusion-forge verify` (unit tests plus the JsonMini self-test), `illusion-forge verify --quick` (unit tests only).
+- Every command prints JSON (compact when piped) and accepts `--json`. No command prompts; `--help` and `--version` start nothing.
+- A failure is one JSON object with `error`, `message`, `fix` and `next` (the command to run next). Under `--json` it is on stdout and stderr stays empty.
+
+Exit codes: `0` ok, `1` the action failed, `2` usage error, invalid input or a refused write, `4` missing dependency (Python package, `.venv`, or dotnet for `build-bridge`).
+
+## Card loop
+
+1. `illusion-forge index` once, then `illusion-forge match "<prompt>"` for the closest installed cards.
+2. `illusion-forge make "<prompt>" --dry-run`, then `illusion-forge make "<prompt>"` (writes under `out/cards`).
+3. `illusion-forge inspect <card>` before choosing slider indexes; `illusion-forge describe <card>` for prompt words plus the exact spec.
+4. `illusion-forge compile "<prompt>" --game kk` for a spec; `illusion-forge apply --source <card> --dest <outside the game> --spec <file>` to write it.
+5. `illusion-forge export "<prompt>" --dry-run` previews a game install. The write itself needs `--approve-gamedir`, which only the operator types.
+
+MCP: `forge.cmd mcp` with the working directory set to this forge (stdio, newline-delimited JSON, 12 tools). Fragment: `integration/COMPANIONS.illusion-forge.json`; registry entry: `uabs-companion.json`.
+
+## Rules
+
+- Game installs are read-only unless the operator passes `--approve-gamedir` (`apply`, `export`, `install-card`) or `install-bridge --approve`. The MCP tools cannot write inside a game folder, and `make` has no override.
+- Do not invent slider indexes, clothing ids, or ChaControl method signatures. Read the card, `illusion-forge sliders`, or the live bridge.
+- Named face sliders belong to Honey Select 2. Koikatsu face edits use a numeric index inside that card's face length. The only named body slider is Koikatsu `height` (`shapeValueBody` index 0).
 - Honey Select 2 coordinate bytes are passed through. Do not parse them with the Koikatsu outfit reader.
-- The MCP tools cannot write inside a game folder. That override is the CLI flag only (`apply`, `export`, `install-card`).
 - Do not launch the game and do not copy the DLL in as part of a test.
 - `visual_checked` stays false until a person has looked at a maker screenshot from a run that this forge started.
 - Debug: `ILLUSIONFORGE_DEBUG=1` appends to `local/logs/illusionforge.log`.
-- Tests: `Run-Tests.bat` or `python -m unittest discover -s tests -v` with `PYTHONPATH=src`.
+
+## Records
+
+`STATE.md` current truth, `PLAN.md` open rows, `QUALITY.md` scores, `DECISIONS.md` design, `CHANGELOG.md` history. Release: `docs/RELEASE.md`.

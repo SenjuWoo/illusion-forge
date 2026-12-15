@@ -1,10 +1,29 @@
 # State
 
-- Version 1.1.0.
-- The package reads and writes character cards, compiles a prompt, and searches cards installed with the game.
-- Game folders come from environment variables, `illusionforge.local.json`, or a Steam library.
-- The maker plugin builds against the local game's BepInEx and UnityEngine assemblies. The test suite does not launch the game and does not copy the plugin into it.
-- `visual_checked` stays false until a maker screenshot produced by this tool has been reviewed.
-- 1.0.2: Honey Select 2 eye color writes `pupil[].pupilColor` (file edit, index, summary and plugin); color words such as "blue eyes" no longer count as a card name. README rebuilt with real-run shots and `docs/icon.svg`.
-- 1.1.0: `describe` (card to prompt plus exact spec), `make --dry-run` and `make --count N` batch variants with a manifest, and game-folder writes only through `export`/`install-card --approve-gamedir` (existing destination refused unless `--overwrite`). `make` still has no override flag. Export/install were tested against a fake root in temp folders; against the real games only `--dry-run` previews ran.
-- Next, only with an explicit approve flag: install the plugin, open the character maker, then ping the bridge.
+Current truth only. History is in `CHANGELOG.md` and git.
+
+- Version: 1.2.0 (`VERSION`, `src/illusionforge/__init__.py`, `pyproject.toml`).
+- Last known good: the 1.2.0 tree passed `illusion-forge verify` (unit tests plus `jsonmini ok`); see that command's output for counts. Released 1.1.0 is on GitHub; 1.2.0 is committed locally and not yet pushed or tagged.
+- What works: card sniff/read/write for both games, the phrase compiler, library index/match/make/describe, export and install-card behind `--approve-gamedir`, the stdio MCP server (newline-delimited JSON, Content-Length still read), `plan`, `verify`, and doctor with forge health, warnings and skill drift.
+- Game folders come from environment variables, `illusionforge.local.json`, or a Steam library. The card index in `local/indexes` is a cache; `illusion-forge index` rebuilds it.
+- Maker bridge: no DLL is built right now (`build/` is absent); `doctor` shows `bridge_dll_built`. The plugin has never been loaded in a running maker.
+- Next action: release 1.2.0 by `docs/RELEASE.md`, ending with `Install.ps1` so the skill copies exist and match.
+
+## Open limits
+
+- No real `export --approve-gamedir` into an installed game has run; export/install were tested against a fake root.
+- No maker session: the plugin is not installed, and `visual_checked` stays false.
+- README presentation screenshots predate 1.1.0.
+
+## Dead ends
+
+- Parsing Honey Select 2 coordinate bytes with the Koikatsu outfit reader raises `UnicodeDecodeError`; they pass through.
+- Treating girl/boy/guy as card-name words picked arbitrary community cards as confident hits (fixed in 1.2.0: they set sex).
+
+## Map
+
+`src/illusionforge/cli.py` (CLI), `agent.py` (error envelopes, plan, verify), `discover.py` (games, tools, doctor), `cards/`, `spec/`, `library/`, `bridge/`, `mcp/server.py`; `plugins/MakerBridge` (BepInEx plugin), `plugins/JsonMini.Tests`; `skills/illusion-forge`; `tests/`.
+
+## Commands
+
+`illusion-forge doctor`, `illusion-forge plan "<request>"`, `illusion-forge verify [--quick]`, `illusion-forge capabilities [--full]`. Install: `Install.ps1`. Release: `docs/RELEASE.md`.
