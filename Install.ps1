@@ -1,7 +1,8 @@
 # Install Illusion Forge from this checkout.
 #
 # 1. Create .venv from a base Python 3.11+ when it is missing, and install the
-#    dependencies (kkloader, Pillow) into it. forge.cmd runs that .venv.
+#    dependencies (kkloader, Pillow, and setuptools for the sdist test) into it.
+#    forge.cmd runs that .venv.
 # 2. Copy skills\illusion-forge into each agent skill folder that exists
 #    (~\.claude\skills, ~\.agents\skills; ILLUSIONFORGE_SKILL_ROOTS overrides).
 # 3. Run `forge.cmd verify --quick`, build the maker bridge only when dotnet and
@@ -58,6 +59,13 @@ if (-not (Test-Path -LiteralPath $Python)) {
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Installing kkloader and Pillow into .venv"
     & $Python -m pip install --disable-pip-version-check -r (Join-Path $Root "requirements.txt")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+# setuptools is the build backend; the gate builds the sdist offline to check its contents.
+& $Python -c "import importlib.util as u, sys; sys.exit(0 if u.find_spec('setuptools') else 1)"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Installing setuptools into .venv"
+    & $Python -m pip install --disable-pip-version-check "setuptools>=68"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 

@@ -1,0 +1,16 @@
+# The sdist is the whole forge checkout: the agent docs name these files.
+# tests/test_package.py builds the sdist and checks every documented file is in it.
+include *.md *.cmd *.bat *.ps1 *.py *.json *.txt VERSION LICENSE
+exclude illusionforge.local.json
+graft docs
+graft integration
+graft knowledge
+graft plugins
+graft schemas
+graft skills
+graft tests
+prune plugins/MakerBridge/bin
+prune plugins/MakerBridge/obj
+prune plugins/JsonMini.Tests/bin
+prune plugins/JsonMini.Tests/obj
+global-exclude __pycache__/* *.py[cod]

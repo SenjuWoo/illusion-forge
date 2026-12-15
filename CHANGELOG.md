@@ -11,6 +11,7 @@
 - `Install.ps1` creates `.venv` from a base Python 3.11+ when it is missing, installs kkloader and Pillow, copies the skill into `~/.claude/skills` and `~/.agents/skills`, runs `verify --quick`, builds the bridge only when dotnet and a BepInEx game are present, and ends with `doctor`. `forge.cmd` without `.venv` prints one JSON error and exits 4, and runs Python with `-P`.
 - `uabs-companion.json` registers the forge with its doctor and verify commands. The MCP fragment in `integration/` now starts `forge.cmd mcp` instead of system Python, which lacks kkloader.
 - Agent docs: `AGENTS.md` is the one contract (entry command, exit codes, gate, release pointer); `CLAUDE.md` points to it; the skill runs `illusion-forge` instead of `python forge.py`. Release steps are in `docs/RELEASE.md`. The package also installs an `illusion-forge` console script.
+- The sdist carries the whole forge: `MANIFEST.in` adds the agent docs, records, launcher, installer, companion files, skill, schemas and plugin sources, which the archive used to leave out. A test builds the sdist and checks every file that `AGENTS.md`, the skill and `docs/RELEASE.md` name is in it; `Install.ps1` and CI install setuptools so the test runs offline.
 - CI adds Python 3.14 on Windows. New tests guard the agent contract, the listing byte ceiling, matching version files and the public text.
 
 ## 1.1.0
