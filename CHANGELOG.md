@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+
+- The MCP server now speaks the MCP stdio transport: one JSON object per line. Before, it read only `Content-Length` headers, so Claude, Codex and other stdio clients got no answer at all. Header-framed clients still work; the first message decides the framing. `initialize` answers with the client's protocol version when it is 2024-11-05, 2025-03-26, 2025-06-18 or 2025-11-25. A tool call missing an argument is now a tool error, not "unknown tool".
+- girl, girls, lady, ladies and women set sex 1; boy, boys, guy, guys and men set sex 0. These words are no longer searched as card names, so "koikatsu boy with black hair" no longer picks a community card called "Boy b Inkling" as a confident hit; it picks what "koikatsu man with black hair" picks. `named "Girl"` still finds a card called Girl. loli and child still do not set sex.
+- Machine contract: every command takes `--json`; output is compact JSON when piped. Every failure is one JSON object with `error`, `message`, `fix` and `next`; under `--json` it is on stdout with stderr empty. Exit codes: 0 ok, 1 failed, 2 usage error, invalid input or refused write (was 1 for most), 4 missing dependency. `bridge` against a closed port names the install-bridge path; a bad `--payload` says it must be a JSON object.
+- New `verify [--quick]` (unit tests plus the JsonMini self-test) and `plan "<request>"` (routes a request to the commands that fit). `Run-Tests.bat` runs `verify`. `capabilities` lists commands and exit codes, with `--full` for usage.
+- `doctor` separates forge health from the PC: dependencies, `.venv`, index age, built bridge DLLs, installed-skill drift by content hash, configured game folders that no longer exist, and a `warnings` list where each entry carries a fix.
+- `build-bridge` keeps dotnet's output off stdout, so stdout is one JSON object; a failed build reports its error lines plus head and tail.
+- `Install.ps1` creates `.venv` from a base Python 3.11+ when it is missing, installs kkloader and Pillow, copies the skill into `~/.claude/skills` and `~/.agents/skills`, runs `verify --quick`, builds the bridge only when dotnet and a BepInEx game are present, and ends with `doctor`. `forge.cmd` without `.venv` prints one JSON error and exits 4, and runs Python with `-P`.
+- `uabs-companion.json` registers the forge with its doctor and verify commands. The MCP fragment in `integration/` now starts `forge.cmd mcp` instead of system Python, which lacks kkloader.
+- Agent docs: `AGENTS.md` is the one contract (entry command, exit codes, gate, release pointer); `CLAUDE.md` points to it; the skill runs `illusion-forge` instead of `python forge.py`. Release steps are in `docs/RELEASE.md`. The package also installs an `illusion-forge` console script.
+- CI adds Python 3.14 on Windows. New tests guard the agent contract, the listing byte ceiling, matching version files and the public text.
+
 ## 1.1.0
 
 - README: `make` has no `--approve-gamedir` flag and always refuses a destination inside a game install; the override exists only on `apply`, `export` and `install-card`, and the MCP tools cannot set it.
