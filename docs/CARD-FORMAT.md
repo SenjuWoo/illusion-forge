@@ -38,4 +38,4 @@ An edit reserializes only Custom and Parameter. The other block payloads stay th
 
 ## Sex
 
-Cards read while writing this tool stored `sex` as 1 or 0 and no other value. The compiler emits 1 for "female" or "woman" and 0 for "male" or "man". "girl", "boy", "loli", and "child" do not set the byte.
+Cards read while writing this tool stored `sex` as 1 or 0 and no other value. The compiler emits 1 for female, woman, women, girl, girls, lady or ladies and 0 for male, man, men, boy, boys, guy or guys. "loli" and "child" do not set the byte.

@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from illusionforge.library.index import tokens
-from illusionforge.spec.compile import _COLORS, compile_prompt
+from illusionforge.spec.compile import _COLORS, FEMALE_WORDS, MALE_WORDS, compile_prompt
 
 # Search words only. gyaru and gal are the same request because the Koikatsu
 # stock file is Gyaru and a Honey Select 2 card in this library is named Gal.
@@ -38,9 +38,10 @@ _FEATURE_PAIR = re.compile(
     + "|".join(sorted(_FACE_NOUNS)) + r"))(?!\w)"
 )
 
-_STOP = {
+_SEX_WORDS = set(FEMALE_WORDS) | set(MALE_WORDS)
+
+_STOP = _SEX_WORDS | {
     "koikatsu", "koikatu", "honey", "select", "hs2", "honeyselect2",
-    "female", "woman", "male", "man",
     "with", "and", "the", "a", "an", "her", "his", "from", "into", "who",
     "named", "called", "name",
     "hair", "eyes", "eye", "skin",
@@ -141,6 +142,13 @@ def _is_height_phrase(phrase: str) -> bool:
     return bool(parts) and all(part in _HEIGHT_PHRASE for part in parts)
 
 
+def _is_sex_phrase(phrase: str) -> bool:
+    """True when every word is a sex word ("girl", "boy"). Those set the sex
+    byte; a card called Girl is a name hit only through `named "Girl"`."""
+    parts = [part for part in phrase.split() if part]
+    return bool(parts) and all(part in _SEX_WORDS for part in parts)
+
+
 def _parent_name(path: str) -> str:
     normalized = path.replace("/", "\\")
     if "\\" not in normalized:
@@ -207,9 +215,11 @@ def score_card(
     reasons: list[str] = []
     identity = 0.0
     height_set = (spec.get("body_sliders") or {}).get("height") is not None
+    named = str(((spec.get("name") or {}).get("fullname")) or "").casefold()
     stem = str(card.get("stem") or "")
     stem_is_height = height_set and _is_height_phrase(stem)
-    if stem and not stem_is_height and _whole_phrase(stem, prompt_cf):
+    stem_is_sex = _is_sex_phrase(stem) and stem != named
+    if stem and not stem_is_height and not stem_is_sex and _whole_phrase(stem, prompt_cf):
         identity += 120
         reasons.append("filename")
     else:
@@ -218,7 +228,8 @@ def score_card(
             identity += 40 * len(hit)
             reasons.append("filename tokens " + " ".join(hit))
     full = str(card.get("fullname") or "").casefold()
-    if full and not (height_set and _is_height_phrase(full)) and _whole_phrase(full, prompt_cf):
+    full_is_sex = _is_sex_phrase(full) and full != named
+    if full and not (height_set and _is_height_phrase(full)) and not full_is_sex and _whole_phrase(full, prompt_cf):
         identity += 90 + 60 * max(0, len(full.split()) - 1)
         reasons.append("card name")
     else:

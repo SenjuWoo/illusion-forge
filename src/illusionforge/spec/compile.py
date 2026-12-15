@@ -67,6 +67,13 @@ _CLOTHES = (
     "shoes",
 )
 
+# Words that set the sex byte. The female list is checked first, so a prompt
+# with both ("a woman and a man") is sex 1, as before. They are also stop words
+# in the library search: "girl" is a request for a female card, not for a card
+# whose name contains Girl.
+FEMALE_WORDS = ("female", "woman", "women", "girl", "girls", "lady", "ladies")
+MALE_WORDS = ("male", "man", "men", "boy", "boys", "guy", "guys")
+
 _HEIGHT = (
     ("very short", 0.15),
     ("average height", 0.50),
@@ -207,14 +214,14 @@ def compile_prompt(prompt: str, game: str | None = None) -> dict[str, Any]:
         name = _split_name(found)
 
     sex = None
-    if _has(text, "female") or _has(text, "woman"):
+    if any(_has(text, word) for word in FEMALE_WORDS):
         sex = 1
-    elif _has(text, "male") or _has(text, "man"):
+    elif any(_has(text, word) for word in MALE_WORDS):
         sex = 0
-    if _has(text, "girl") or _has(text, "boy") or _has(text, "loli") or _has(text, "child"):
+    if _has(text, "loli") or _has(text, "child"):
         unmapped.append({
             "text": "age-ambiguous word",
-            "reason": "sex was not inferred from girl, boy, loli, or child",
+            "reason": "sex was not inferred from loli or child",
         })
 
     covered: list[tuple[int, int]] = []

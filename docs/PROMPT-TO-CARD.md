@@ -22,7 +22,7 @@ Hair and eye colors are matched from phrases such as "black hair" and "blue eyes
 
 `named "First Last"` splits on the last word into firstname and lastname, and sets fullname to the whole string. A card that lacks one of those fields skips it.
 
-"female" and "woman" set sex 1. "male" and "man" set sex 0. "girl", "boy", "loli", and "child" do not set sex.
+female, woman, women, girl, girls, lady and ladies set sex 1. male, man, men, boy, boys, guy and guys set sex 0. These words are not searched as card names, so "girl" picks the same card "woman" would; `named "Girl"` still finds a card called Girl. "gal" stays a gyaru search alias and does not set sex. "loli" and "child" do not set sex.
 
 Clothing words are listed once in `unmapped` with the reason that no catalog was installed. They do not become item ids. A longer phrase wins its own span, so "school uniform" is not also "uniform", and a later separate "uniform" is still listed.
 

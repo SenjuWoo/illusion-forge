@@ -48,8 +48,18 @@ class CompileTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compile_prompt("black hair", None)
 
-    def test_age_ambiguous_word_does_not_set_sex(self) -> None:
-        spec = compile_prompt("honey select 2 girl with blue eyes", None)
+    def test_gender_nouns_set_sex(self) -> None:
+        for word in ("girl", "girls", "lady", "women"):
+            spec = compile_prompt(f"honey select 2 {word} with blue eyes", None)
+            self.assertEqual(spec["sex"], 1, word)
+            self.assertFalse(any("age-ambiguous" in item["text"] for item in spec["unmapped"]), word)
+        for word in ("boy", "guy", "men"):
+            self.assertEqual(compile_prompt(f"koikatsu {word} with black hair", None)["sex"], 0, word)
+        # "gal" is the gyaru search alias, not a sex word.
+        self.assertIsNone(compile_prompt("koikatsu gal", None)["sex"])
+
+    def test_loli_and_child_do_not_set_sex(self) -> None:
+        spec = compile_prompt("honey select 2 child with blue eyes", None)
         self.assertIsNone(spec["sex"])
         self.assertTrue(any("age-ambiguous" in item["text"] for item in spec["unmapped"]))
 

@@ -80,10 +80,25 @@ class RankTests(unittest.TestCase):
         self.assertTrue(all(hit["sex"] == 0 for hit in ranked["hits"]))
         self.assertFalse(ranked["confident"])
 
-    def test_girl_does_not_filter_sex(self) -> None:
-        ranked = rank("koikatsu girl gyaru", [_card(path="female/Gyaru.png", stem="gyaru", file_tokens=["gyaru"], sex=1)], {})
-        self.assertIsNone(ranked["sex"])
+    def test_girl_sets_sex_and_is_not_a_name(self) -> None:
+        gyaru = _card(path="female/Gyaru.png", stem="gyaru", file_tokens=["gyaru"], sex=1)
+        ranked = rank("koikatsu girl gyaru", [gyaru], {})
+        self.assertEqual(ranked["sex"], 1)
         self.assertEqual(ranked["hits"][0]["path"], "female/Gyaru.png")
+        stock = _card(path="female/Stock.png", stem="stock", file_tokens=["stock"], sex=1)
+        community = _card(path="Community/Girl Next Door.png", stem="girl next door",
+                          file_tokens=["girl", "next", "door"], name_tokens=["girl"], fullname="Girl", sex=1)
+        boyish = _card(path="male/Community/Boy b.png", stem="boy b", file_tokens=["boy", "b"],
+                       name_tokens=["boy", "b"], fullname="Boy b", sex=0)
+        plain = rank("koikatsu girl with black hair", [stock, community, boyish], {})
+        self.assertEqual(plain["query"], [])
+        self.assertEqual(plain["hits"][0]["path"], "female/Stock.png")
+        self.assertFalse(any("girl" in reason for hit in plain["hits"] for reason in hit["reasons"]))
+        self.assertTrue(all(hit["sex"] == 1 for hit in plain["hits"]))
+        self.assertEqual(rank("koikatsu boy", [stock, boyish], {})["hits"][0]["sex"], 0)
+        named = rank('koikatsu named "Girl"', [stock, community], {})
+        self.assertEqual(named["hits"][0]["path"], "Community/Girl Next Door.png")
+        self.assertTrue(named["confident"])
 
     def test_school_finds_a_schoolgirl_card(self) -> None:
         school = _card(
