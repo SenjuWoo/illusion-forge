@@ -17,7 +17,7 @@ Bar: the utility editors shipped with the games (KKManager, HS2CharEdit) for dir
 | Output quality (look, feel, sound, craft against the bar) | 3 | run: every command prints one JSON object; errors carry error/message/fix/next. compare: no rendered look has been checked; `visual_checked` stays false and the README shots predate 1.1.0. |
 | Robustness (errors, edge cases, bad input, other mods/apps) | 4 | run: tests cover `--json` usage envelopes (stderr empty, exit 2), refused writes (exit 2), a closed bridge port, a bad payload, `forge.cmd` without `.venv` (exit 4), a failed dotnet build keeping its error lines, and both MCP framings. Known gap: a batch that fails part-way leaves earlier variants written. |
 | Code and data health (structure, no dead or copied leftovers) | 4 | file: the contract lives in one module (`agent.py`); version files are checked against each other by a test; sex words are one list shared by the compiler and the search. |
-| Install, docs and packaging (a stranger can use it) | 4 | run: `Install.ps1` on this checkout reused `.venv`, copied the skill and ended with doctor showing both skill copies `match`. file: AGENTS.md is the one contract and a test checks every `illusion-forge` command it names; `docs/RELEASE.md` is the one release path. Not run: `Install.ps1` in a fresh clone without `.venv` (needs a pip download). |
+| Install, docs and packaging (a stranger can use it) | 4 | run: `Install.ps1` under Windows PowerShell 5.1 in a fresh clone with no `.venv` created it, installed kkloader and Pillow, copied the skill, passed `verify --quick` and printed `--version` 1.2.0; on this checkout it reused `.venv`, built both bridge DLLs and ended with doctor showing both skill copies `match` and no warnings. file: AGENTS.md is the one contract and a test checks every `illusion-forge` command it names; `docs/RELEASE.md` is the one release path. |
 | Evidence (what was really run or seen, not assumed) | 4 | run: `illusion-forge verify` on the final tree (unit tests plus `jsonmini ok`; counts in its output), registry check through `companion_registry.py`. Not run: CI on the pushed SHA, a write into a real game folder, a maker launch, a rendered-appearance check. |
 
 Scores: 1 broken, 2 works in part, 3 works with clear gaps, 4 good with small
@@ -35,4 +35,4 @@ than the lowest score allows.
 - CI and CodeQL on the 1.2.0 SHA (they run after push, before tagging).
 
 ## Next to raise the score
-- Run one approved real `export` per game, re-index, and confirm the new cards through `match`/`describe`; then a maker screenshot review (PLAN rows 1-8).
+- Run one approved real `export` per game, re-index, and confirm the new cards through `match`/`describe`; then a maker screenshot review (PLAN rows 1-7).
