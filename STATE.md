@@ -3,12 +3,12 @@
 Current truth only. History is in `CHANGELOG.md` and git.
 
 - Version: 1.2.0 (`VERSION`, `src/illusionforge/__init__.py`, `pyproject.toml`).
-- Last known good: the 1.2.0 tree passed `illusion-forge verify` (unit tests plus `jsonmini ok`); see that command's output for counts. Released 1.1.0 is on GitHub; 1.2.0 is committed locally and not yet pushed or tagged.
+- Last known good: 1.2.0 released as tag `v1.2.0` on `d7b7792` (2026-12-15): `illusion-forge verify` passed (unit tests plus `jsonmini ok`; see its output for counts), CI (Python 3.12 Ubuntu and Windows, 3.14 Windows, JSON reader) and CodeQL green on that SHA, no open Dependabot, code-scanning or secret-scanning alerts. Release assets: wheel, sdist, `SHA256SUMS.txt`; no maker-bridge zip because `plugins/` is unchanged since 1.0.2.
 - What works: card sniff/read/write for both games, the phrase compiler, library index/match/make/describe, export and install-card behind `--approve-gamedir`, the stdio MCP server (newline-delimited JSON, Content-Length still read), `plan`, `verify`, and doctor with forge health, warnings and skill drift.
 - Game folders come from environment variables, `illusionforge.local.json`, or a Steam library. The card index in `local/indexes` is a cache; `illusion-forge index` rebuilds it.
 - Maker bridge: `Install.ps1` built the DLL for both games into `build/bridge` (2026-12-15); it is not installed into either game and has never been loaded in a running maker. `doctor` shows `bridge_dll_built`.
-- Installed on this PC: `Install.ps1` ran on the 1.2.0 tree; doctor shows both skill copies `match` and no warnings.
-- Next action: release 1.2.0 by `docs/RELEASE.md` (push, CI and CodeQL green on the SHA, build, tag, publish, then `Install.ps1`).
+- Installed on this PC: `Install.ps1` ran on the released tree; `illusion-forge --version` prints 1.2.0 and doctor shows both skill copies `match` and no warnings. A newline-delimited JSON `initialize` plus `tools/list` piped into `forge.cmd mcp` returned two lines: protocol 2025-06-18 and 12 tools.
+- Next action: the operator-gated rows in `PLAN.md` (maker session, one real export per game).
 
 ## Open limits
 

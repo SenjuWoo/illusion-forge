@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 1.2.0
-Commit: the 1.2.0 commits on top of 336b66e (local; the release records the pushed SHA)
+Commit: d7b7792 (tag v1.2.0)
 Date: 2026-12-15
 Assessor: self-assessment by the implementing agent from fresh command output in this session (verify, CLI and MCP smokes against the installed libraries), not from the builder's memory alone
 Verdict: usable-with-gaps
@@ -18,7 +18,7 @@ Bar: the utility editors shipped with the games (KKManager, HS2CharEdit) for dir
 | Robustness (errors, edge cases, bad input, other mods/apps) | 4 | run: tests cover `--json` usage envelopes (stderr empty, exit 2), refused writes (exit 2), a closed bridge port, a bad payload, `forge.cmd` without `.venv` (exit 4), a failed dotnet build keeping its error lines, and both MCP framings. Known gap: a batch that fails part-way leaves earlier variants written. |
 | Code and data health (structure, no dead or copied leftovers) | 4 | file: the contract lives in one module (`agent.py`); version files are checked against each other by a test; sex words are one list shared by the compiler and the search. |
 | Install, docs and packaging (a stranger can use it) | 4 | run: `Install.ps1` under Windows PowerShell 5.1 in a fresh clone with no `.venv` created it, installed kkloader and Pillow, copied the skill, passed `verify --quick` and printed `--version` 1.2.0; on this checkout it reused `.venv`, built both bridge DLLs and ended with doctor showing both skill copies `match` and no warnings. file: AGENTS.md is the one contract and a test checks every `illusion-forge` command it names; `docs/RELEASE.md` is the one release path. |
-| Evidence (what was really run or seen, not assumed) | 4 | run: `illusion-forge verify` on the final tree (unit tests plus `jsonmini ok`; counts in its output), registry check through `companion_registry.py`. Not run: CI on the pushed SHA, a write into a real game folder, a maker launch, a rendered-appearance check. |
+| Evidence (what was really run or seen, not assumed) | 4 | run: `illusion-forge verify` on the final tree (unit tests plus `jsonmini ok`; counts in its output), registry check through `companion_registry.py`; CI (3.12 Ubuntu and Windows, 3.14 Windows, JSON reader) and CodeQL green on d7b7792; the published assets matched `SHA256SUMS.txt` after download; `Install.ps1` then doctor on this PC with both skill copies `match`. Not run: a write into a real game folder, a maker launch, a rendered-appearance check. |
 
 Scores: 1 broken, 2 works in part, 3 works with clear gaps, 4 good with small
 gaps, 5 matches the bar. A 4 or 5 needs evidence from running, seeing or
@@ -32,7 +32,6 @@ than the lowest score allows.
 ## Not checked
 - Real export/install into the installed Koikatsu or Honey Select 2 folders.
 - Live maker session: plugin install, bridge ping, catalog dump, screenshot review.
-- CI and CodeQL on the 1.2.0 SHA (they run after push, before tagging).
 
 ## Next to raise the score
 - Run one approved real `export` per game, re-index, and confirm the new cards through `match`/`describe`; then a maker screenshot review (PLAN rows 1-7).
