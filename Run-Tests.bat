@@ -1,9 +1,5 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-set "ROOT=%~dp0"
-set "PYTHONPATH=%ROOT%src"
-set "PYTHONIOENCODING=utf-8"
-set "PYTHONUTF8=1"
-cd /d "%ROOT%"
-"%ROOT%.venv\Scripts\python.exe" -m unittest discover -s tests -v
+rem The local gate: unit tests plus the JsonMini self-test. Pass --quick to skip dotnet.
+call "%~dp0forge.cmd" verify %*
 exit /b %ERRORLEVEL%

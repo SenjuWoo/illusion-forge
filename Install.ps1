@@ -1,34 +1,110 @@
-# Build and test Illusion Forge from this directory.
-# This script does not copy the plugin into a game unless -Approve is passed
-# together with -Game kk or -Game hs2.
-# Debug log: $env:ILLUSIONFORGE_DEBUG = "1"
+# Install Illusion Forge from this checkout.
+#
+# 1. Create .venv from a base Python 3.11+ when it is missing, and install the
+#    dependencies (kkloader, Pillow) into it. forge.cmd runs that .venv.
+# 2. Copy skills\illusion-forge into each agent skill folder that exists
+#    (~\.claude\skills, ~\.agents\skills; ILLUSIONFORGE_SKILL_ROOTS overrides).
+# 3. Run `forge.cmd verify --quick`, build the maker bridge only when dotnet and
+#    a game with BepInEx are present, then run doctor.
+#
+# The plugin is copied into a game only with -Approve together with -Game kk|hs2.
+# -SkipBridge skips the bridge build. Debug log: $env:ILLUSIONFORGE_DEBUG = "1"
 
 [CmdletBinding()]
 param(
     [ValidateSet("kk", "hs2")]
     [string]$Game,
-    [switch]$Approve
+    [switch]$Approve,
+    [switch]$SkipBridge
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-Set-Location $Root
+Set-Location -LiteralPath $Root
 $env:PYTHONPATH = Join-Path $Root "src"
 $env:PYTHONIOENCODING = "utf-8"
 $env:PYTHONUTF8 = "1"
-$Python = Join-Path $Root ".venv\Scripts\python.exe"
-if (-not (Test-Path $Python)) { $Python = "python" }
+$Venv = Join-Path $Root ".venv"
+$Python = Join-Path $Venv "Scripts\python.exe"
+$Forge = Join-Path $Root "forge.cmd"
 
-& $Python -m unittest discover -s (Join-Path $Root "tests") -v
+function Find-BasePython {
+    # Probe by capability (3.11+ for the launcher's -P flag), not by a pinned path.
+    $probe = "import sys; print(getattr(sys, '_base_executable', sys.executable) if sys.version_info >= (3, 11) else '')"
+    $candidates = @(@("py", "-3"), @("python"), @("python3"))
+    foreach ($candidate in $candidates) {
+        $exe = $candidate[0]
+        if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { continue }
+        $rest = @($candidate | Select-Object -Skip 1)
+        try { $found = (& $exe @rest -c $probe 2>$null | Select-Object -Last 1) } catch { continue }
+        if ($LASTEXITCODE -eq 0 -and $found -and (Test-Path -LiteralPath $found.Trim())) { return $found.Trim() }
+    }
+    return $null
+}
+
+if (-not (Test-Path -LiteralPath $Python)) {
+    $base = Find-BasePython
+    if (-not $base) {
+        Write-Output '{"ok":false,"error":"no_python","fix":"install Python 3.11 or newer, then run Install.ps1 again"}'
+        exit 4
+    }
+    Write-Host "Creating .venv from $base"
+    & $base -m venv $Venv
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+& $Python -c "import kkloader, PIL" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Installing kkloader and Pillow into .venv"
+    & $Python -m pip install --disable-pip-version-check -r (Join-Path $Root "requirements.txt")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+# Skill copies: replace the whole folder so a removed file does not linger.
+$SkillSource = Join-Path $Root "skills\illusion-forge"
+# ILLUSIONFORGE_SKILL_ROOTS (;-separated) replaces the defaults, the same override doctor reads.
+if ($null -ne $env:ILLUSIONFORGE_SKILL_ROOTS) {
+    $SkillRoots = @($env:ILLUSIONFORGE_SKILL_ROOTS -split ";" | Where-Object { $_.Trim() })
+} else {
+    $SkillRoots = @(
+        (Join-Path $env:USERPROFILE ".claude\skills"),
+        (Join-Path $env:USERPROFILE ".agents\skills")
+    )
+}
+$SkillRoots = @($SkillRoots | Where-Object { Test-Path -LiteralPath $_ })
+foreach ($skillRoot in $SkillRoots) {
+    $dest = Join-Path $skillRoot "illusion-forge"
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    Copy-Item -LiteralPath $SkillSource -Destination $dest -Recurse
+    Write-Host "Skill copied to $dest"
+}
+
+& $Forge verify --quick
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-& $Python -m illusionforge build-bridge
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$bridge = "skipped: -SkipBridge"
+if (-not $SkipBridge) {
+    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+        $bridge = "skipped: dotnet not found"
+    } else {
+        $games = (& $Forge doctor | ConvertFrom-Json).games
+        $withBepInEx = @($games.PSObject.Properties | Where-Object { $_.Value.bepinex })
+        if ($withBepInEx.Count -eq 0) {
+            $bridge = "skipped: no game with BepInEx"
+        } else {
+            & $Forge build-bridge
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $bridge = "built"
+        }
+    }
+}
+Write-Host "Maker bridge: $bridge"
 
 if ($Approve) {
     if (-not $Game) { throw "-Approve requires -Game kk or -Game hs2" }
-    & $Python -m illusionforge install-bridge --game $Game --approve
+    & $Forge install-bridge --game $Game --approve
     exit $LASTEXITCODE
 }
 
-Write-Output "Tests and bridge build finished. The plugin was not copied into a game."
+& $Forge doctor
+Write-Host "Install finished. The plugin was not copied into a game."

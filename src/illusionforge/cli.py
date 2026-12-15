@@ -5,6 +5,11 @@ refused by ``make``/``apply`` and the MCP tools; only ``apply``, ``export``
 and ``install-card`` take --approve-gamedir. install-bridge copies the DLL
 only with --approve. Debug lines go to local/logs/illusionforge.log when
 ILLUSIONFORGE_DEBUG=1.
+
+Every command prints JSON (compact when stdout is not a terminal) and takes
+--json. A failure is one JSON object with error, message, fix and next; under
+--json it goes to stdout and stderr stays empty. Exit codes are in
+illusionforge.agent.EXIT_CODES.
 """
 
 from __future__ import annotations
@@ -18,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from illusionforge import __version__
+from illusionforge.agent import CMD, EXIT_CODES, ForgeError, classify, envelope, plan, verify
 from illusionforge.bridge.client import DEFAULT_PORT, exchange
 from illusionforge.cards.apply import apply_to_file
 from illusionforge.cards.load import load_card
@@ -33,9 +39,15 @@ from illusionforge.spec.compile import compile_prompt
 from illusionforge.spec.describe import describe_card
 from illusionforge.spec.sliders import face_table
 
+# Listing commands stay under this many bytes unless --full is passed.
+LISTING_CEILING = 8 * 1024
+
 
 def _print(data: Any) -> None:
-    json.dump(data, sys.stdout, ensure_ascii=False, indent=2, default=str)
+    if sys.stdout.isatty():
+        json.dump(data, sys.stdout, ensure_ascii=False, indent=2, default=str)
+    else:
+        json.dump(data, sys.stdout, ensure_ascii=False, separators=(",", ":"), default=str)
     sys.stdout.write("\n")
 
 
@@ -50,24 +62,43 @@ def _load_spec(args: argparse.Namespace) -> dict[str, Any]:
     raise ValueError("pass --spec or --prompt")
 
 
+def _tail_cause(output: str) -> str:
+    """Error lines plus head and tail of a wrapped tool's output."""
+    rows = [row for row in output.splitlines() if row.strip()]
+    errors = [row for row in rows if " error " in f" {row.lower()} " or ": error" in row.lower()]
+    keep: list[str] = []
+    for row in rows[:2] + errors[:10] + rows[-4:]:
+        if row not in keep:
+            keep.append(row)
+    return "\n".join(keep)
+
+
 def cmd_build_bridge(args: argparse.Namespace) -> int:
-    """Compile the maker plugin against each installed game, plus the JSON self-test."""
+    """Compile the maker plugin against each installed game, plus the JSON self-test.
+
+    dotnet's own output is captured, so stdout carries only the final JSON. A
+    failed build reports its error lines plus head and tail.
+    """
     root = forge_root()
     project = root / "plugins" / "MakerBridge" / "IllusionForge.MakerBridge.csproj"
     tests = root / "plugins" / "JsonMini.Tests" / "JsonMini.Tests.csproj"
     if not project.is_file():
-        print("missing plugins/MakerBridge project", file=sys.stderr)
-        return 1
+        raise ForgeError("missing_project", "plugins/MakerBridge project is missing", "restore the checkout (git status)",
+                         f"{CMD} doctor")
+    if not shutil.which("dotnet"):
+        raise ForgeError("missing_dependency", "dotnet was not found on PATH", "install the .NET SDK (10.x)",
+                         f"{CMD} doctor", code=4)
     games = discover_games()
     if args.game:
         games = {key: value for key, value in games.items() if key == args.game}
     built: list[str] = []
+    skipped: list[str] = []
     for game_id, info in games.items():
         managed = Path(info["managed"])
         core = Path(info["root"]) / "BepInEx" / "core"
         out = root / "build" / "bridge" / game_id
         if not (core / "BepInEx.dll").is_file():
-            print(f"skip {game_id}: BepInEx.dll is not in {core}", file=sys.stderr)
+            skipped.append(f"{game_id}: BepInEx.dll is not in {core}")
             continue
         command = [
             "dotnet", "build", str(project), "-c", "Release",
@@ -76,51 +107,119 @@ def cmd_build_bridge(args: argparse.Namespace) -> int:
             f"-p:BepInExCore={core}",
             "--nologo",
         ]
-        print(" ".join(command))
-        result = subprocess.run(command, cwd=str(root))
+        result = subprocess.run(command, cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace")
         if result.returncode != 0:
-            return result.returncode
+            raise ForgeError("build_failed", f"dotnet build for {game_id} exited {result.returncode}:\n"
+                             + _tail_cause(result.stdout + result.stderr),
+                             "read the error lines; the build references the game's BepInEx and Managed folders",
+                             f"{CMD} doctor")
         built.append(str(out / "IllusionForge.MakerBridge.dll"))
+    if not games:
+        skipped.append("no installed game was found")
     result = subprocess.run(
         ["dotnet", "run", "--project", str(tests), "-c", "Release", "--nologo"],
-        cwd=str(root),
+        cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     if result.returncode != 0:
-        return result.returncode
-    _print({"built": built, "jsonmini": "ok", "ok": True})
+        raise ForgeError("jsonmini_failed", "JsonMini self-test failed:\n" + _tail_cause(result.stdout + result.stderr),
+                         "fix plugins/MakerBridge/JsonMini.cs", f"{CMD} verify")
+    _print({"ok": True, "built": built, "skipped": skipped, "jsonmini": "ok"})
     return 0
 
 
 def cmd_install_bridge(args: argparse.Namespace) -> int:
     """Copy the built DLL into BepInEx/plugins. Requires --approve."""
     if not args.approve:
-        print("refusing to copy into the game without --approve", file=sys.stderr)
-        return 2
+        raise ForgeError("refused", "refusing to copy into the game without --approve",
+                         "the operator passes --approve to allow this game write",
+                         f"{CMD} install-bridge --game {args.game} --approve", code=2)
     games = discover_games()
     info = games.get(args.game)
     if not info:
-        print(f"{args.game} was not found", file=sys.stderr)
-        return 1
+        raise ForgeError("game_not_found", f"{args.game} was not found",
+                         f"set ILLUSION_{args.game.upper()}_ROOT or the {args.game} key in illusionforge.local.json",
+                         f"{CMD} doctor")
     dll = forge_root() / "build" / "bridge" / args.game / "IllusionForge.MakerBridge.dll"
     if not dll.is_file():
-        print("build the bridge first: illusionforge build-bridge", file=sys.stderr)
-        return 1
+        raise ForgeError("not_built", "the bridge DLL has not been built", "build it first",
+                         f"{CMD} build-bridge --game {args.game}")
     dest = Path(info["root"]) / "BepInEx" / "plugins" / "IllusionForge" / dll.name
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(dll, dest)
-    _print({"copied": str(dest), "game": args.game})
+    _print({"ok": True, "copied": str(dest), "game": args.game})
     return 0
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="illusionforge", description="Honey Select 2 and Koikatsu character forge")
-    parser.add_argument("--version", action="version", version=__version__)
-    sub = parser.add_subparsers(dest="cmd", required=True)
+class _UsageError(SystemExit):
+    """A usage error. Exit code 2, as argparse gives, for callers outside main()."""
 
-    sub.add_parser("doctor", help="find the games and nearby tools").set_defaults(func=lambda _a: (_print(doctor()) or 0))
-    sub.add_parser("capabilities", help="what this version will and will not change").set_defaults(
-        func=lambda _a: (_print(capabilities()) or 0)
-    )
+    def __init__(self, message: str, command: str | None) -> None:
+        super().__init__(2)
+        self.message = message
+        self.command = command
+
+    def __str__(self) -> str:
+        return self.message
+
+
+class _Parser(argparse.ArgumentParser):
+    """argparse that raises instead of printing, so main() picks the output form."""
+
+    def error(self, message: str) -> None:  # type: ignore[override]
+        parts = self.prog.split()
+        raise _UsageError(message, parts[1] if len(parts) > 1 else None)
+
+
+def _commands(parser: argparse.ArgumentParser, full: bool = False) -> list[dict[str, Any]]:
+    sub = next(action for action in parser._actions if isinstance(action, argparse._SubParsersAction))
+    helps = {choice.dest: choice.help for choice in sub._choices_actions}
+    rows: list[dict[str, Any]] = []
+    for name, child in sub.choices.items():
+        row: dict[str, Any] = {"command": name, "help": helps.get(name) or ""}
+        if full:
+            row["usage"] = " ".join(child.format_usage().split())[len("usage: "):]
+        rows.append(row)
+    return rows
+
+
+def _cmd_capabilities(args: argparse.Namespace) -> int:
+    data = capabilities()
+    data["entry"] = f"{CMD} <command> (PATH) or forge.cmd <command> from the checkout; both use .venv"
+    data["commands"] = _commands(build_parser(), full=args.full)
+    data["exit_codes"] = EXIT_CODES
+    data["mcp"] = "forge.cmd mcp: stdio, newline-delimited JSON (Content-Length framing also read); 12 tools"
+    data["next"] = f"{CMD} doctor"
+    if not args.full:
+        data["more"] = f"{CMD} capabilities --full adds each command's usage"
+    _print(data)
+    return 0
+
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    report = verify(quick=args.quick)
+    _print(report)
+    return 0 if report["ok"] else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = _Parser(prog=CMD, description="Honey Select 2 and Koikatsu character forge. Output is JSON.")
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--json", action="store_true", help="accepted everywhere; output is always JSON")
+    sub = parser.add_subparsers(dest="cmd", required=True, metavar="<command>")
+
+    sub.add_parser("doctor", help="games, utilities, forge health and installed-skill drift").set_defaults(
+        func=lambda _a: (_print(doctor()) or 0))
+    caps = sub.add_parser("capabilities", help="commands, exit codes and what this version will and will not change")
+    caps.add_argument("--full", action="store_true", help="add each command's usage")
+    caps.set_defaults(func=_cmd_capabilities)
+
+    plan_cmd = sub.add_parser("plan", help="route a plain-language request to the commands that fit")
+    plan_cmd.add_argument("request", nargs="+")
+    plan_cmd.set_defaults(func=lambda a: (_print(plan(" ".join(a.request))) or 0))
+
+    verify_cmd = sub.add_parser("verify", help="the local gate: unit tests plus the JsonMini self-test")
+    verify_cmd.add_argument("--quick", action="store_true", help="unit tests only, skip the dotnet self-test")
+    verify_cmd.set_defaults(func=_cmd_verify)
 
     sniff = sub.add_parser("sniff", help="identify a card from the bytes after IEND")
     sniff.add_argument("path")
@@ -201,7 +300,11 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--game", choices=("kk", "hs2"))
     build.set_defaults(func=cmd_build_bridge)
 
-    sub.add_parser("mcp", help="speak MCP on stdin/stdout").set_defaults(func=lambda _a: serve())
+    sub.add_parser("mcp", help="speak MCP on stdin/stdout (newline-delimited JSON)").set_defaults(func=lambda _a: serve())
+
+    # --json after the subcommand too. SUPPRESS keeps the top-level value.
+    for child in sub.choices.values():
+        child.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="accepted; output is always JSON")
     return parser
 
 
@@ -221,8 +324,9 @@ def _cmd_make(args: argparse.Namespace) -> int:
 def _cmd_export(args: argparse.Namespace) -> int:
     """Make a card and install it into the game. Requires --approve-gamedir."""
     if not args.dry_run and not args.approve_gamedir:
-        print("refusing to write into a game folder without --approve-gamedir", file=sys.stderr)
-        return 2
+        raise ForgeError("refused", "refusing to write into a game folder without --approve-gamedir",
+                         "preview with --dry-run; the operator passes --approve-gamedir to allow the write",
+                         f'{CMD} export "{args.prompt}" --dry-run', code=2)
     _print(export_from_prompt(
         args.prompt, args.game,
         approve_gamedir=args.approve_gamedir, overwrite=args.overwrite, dry_run=args.dry_run,
@@ -233,8 +337,9 @@ def _cmd_export(args: argparse.Namespace) -> int:
 def _cmd_install_card(args: argparse.Namespace) -> int:
     """Copy a card into the game character folder. Requires --approve-gamedir."""
     if not args.approve_gamedir:
-        print("refusing to copy into the game without --approve-gamedir", file=sys.stderr)
-        return 2
+        raise ForgeError("refused", "refusing to copy into the game without --approve-gamedir",
+                         "the operator passes --approve-gamedir to allow this game write",
+                         f"{CMD} install-card --help", code=2)
     _print(install_card(args.path, approve_gamedir=True, game=args.game, overwrite=args.overwrite))
     return 0
 
@@ -242,7 +347,7 @@ def _cmd_install_card(args: argparse.Namespace) -> int:
 def _cmd_match(args: argparse.Namespace) -> int:
     index = load_index()
     if not index.get("cards"):
-        raise ValueError("no card index; run illusionforge index")
+        raise ValueError(f"no card index; run {CMD} index")
     ranked = rank(args.prompt, index["cards"], index.get("personality_labels") or {}, game=args.game, limit=args.limit)
     ranked.pop("spec", None)
     _print(ranked)
@@ -261,22 +366,49 @@ def _cmd_bridge(args: argparse.Namespace) -> int:
     return 0
 
 
+def _emit_error(body: dict[str, Any], json_mode: bool) -> None:
+    """Under --json the error is on stdout and stderr stays empty; otherwise stderr."""
+    stream = sys.stdout if json_mode else sys.stderr
+    stream.write(json.dumps(body, ensure_ascii=False, separators=(",", ":"), default=str) + "\n")
+    stream.flush()
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
     except Exception:
         pass
+    argv = list(sys.argv[1:] if argv is None else argv)
+    json_mode = "--json" in argv[: argv.index("--")] if "--" in argv else "--json" in argv
     parser = build_parser()
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except _UsageError as exc:
+        command = exc.command
+        if command is None:
+            known = set(_names(parser))
+            command = next((word for word in argv if word in known), None)
+        next_cmd = f"{CMD} {command} --help" if command else f"{CMD} capabilities"
+        body = envelope("usage", str(exc), "see the usage of that command", next_cmd)
+        if json_mode:
+            _emit_error(body, True)
+        else:
+            sys.stderr.write(f"{CMD}: error: {exc}\nnext: {next_cmd}\n")
+        return 2
     try:
         code = args.func(args)
     except BrokenPipeError:
         return 0
-    except Exception as exc:  # noqa: BLE001 - the CLI reports the failure and a non-zero exit
-        print(str(exc), file=sys.stderr)
-        return 1
+    except Exception as exc:  # noqa: BLE001 - every failure becomes one JSON error
+        body, code = classify(exc, getattr(args, "cmd", None), getattr(args, "port", None))
+        _emit_error(body, json_mode)
+        return code
     return int(code or 0)
+
+
+def _names(parser: argparse.ArgumentParser) -> list[str]:
+    return [row["command"] for row in _commands(parser)]
 
 
 if __name__ == "__main__":
