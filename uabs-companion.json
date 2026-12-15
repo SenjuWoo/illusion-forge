@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "illusion-forge",
+  "entry": {
+    "title": "Illusion Forge",
+    "repo": "https://github.com/SenjuWoo/illusion-forge",
+    "install": {
+      "kind": "owner_installer",
+      "entrypoint": "Install.ps1",
+      "note": "git clone, then Install.ps1: creates .venv with kkloader and Pillow, copies the skill, runs verify --quick and doctor"
+    },
+    "update": {
+      "entrypoint": null,
+      "note": "git pull --ff-only in the checkout, then Install.ps1"
+    },
+    "doctor": {
+      "entrypoint": ["illusion-forge", "doctor", "--json"]
+    },
+    "verify": {
+      "entrypoint": ["illusion-forge", "verify", "--quick", "--json"]
+    },
+    "markers": ["forge.cmd", "src/illusionforge/__init__.py", "Install.ps1"],
+    "capabilities": {
+      "cli": "illusion-forge",
+      "list": ["illusion-forge", "capabilities", "--json"],
+      "route": ["illusion-forge", "plan", "<request>", "--json"],
+      "mcp": true,
+      "skills": ["illusion-forge"],
+      "gui": false
+    },
+    "requires": [
+      "python 3.11+",
+      "a local Koikatsu or Honey Select 2 install for real cards",
+      ".NET SDK 10 and BepInEx for the maker plugin (optional)"
+    ],
+    "platforms": ["windows"],
+    "notes": "Edits Koikatsu and Honey Select 2 character cards from a prompt. Game folders are written only with --approve-gamedir or install-bridge --approve, typed by the operator. MCP: forge.cmd mcp with the working directory set to the forge (stdio, newline-delimited JSON); keep it scoped to that task, never global.",
+    "launch": [
+      {"name": "illusion-forge", "launcher": "forge.cmd"}
+    ]
+  }
+}

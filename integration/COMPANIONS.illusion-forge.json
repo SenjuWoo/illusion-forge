@@ -2,11 +2,8 @@
   "id": "illusion-forge",
   "title": "Illusion Forge",
   "kind": "local-stdio-mcp",
-  "command": ["python", "-m", "illusionforge"],
+  "command": ["forge.cmd"],
   "args": ["mcp"],
-  "env": {
-    "PYTHONPATH": "src",
-    "PYTHONIOENCODING": "utf-8"
-  },
-  "notes": "Run with the working directory set to this forge. This file is a fragment. It does not register itself in another bundle."
+  "env": {},
+  "notes": "Run with the working directory set to this forge. forge.cmd uses the .venv that Install.ps1 creates; system Python lacks kkloader. The server speaks newline-delimited JSON on stdio. The registry entry lives in uabs-companion.json at the forge root; this file is the MCP fragment only and does not register itself in another bundle."
 }
