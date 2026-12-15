@@ -27,6 +27,9 @@ from illusionforge.spec.describe import describe_card
 from illusionforge.spec.sliders import face_table, slider_rows
 
 PROTOCOL = "2024-11-05"
+# The tools/list and tools/call shapes used here are the same in these revisions,
+# so the server answers with the client's version when it is one of them.
+SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 
 
 def capabilities() -> dict[str, Any]:
@@ -186,8 +189,9 @@ def handle(message: dict[str, Any]) -> dict[str, Any] | None:
     if method == "notifications/initialized":
         return None
     if method == "initialize":
+        asked = (message.get("params") or {}).get("protocolVersion")
         return _result(msg_id, {
-            "protocolVersion": PROTOCOL,
+            "protocolVersion": asked if asked in SUPPORTED_PROTOCOLS else PROTOCOL,
             "capabilities": {"tools": {}},
             "serverInfo": {"name": "illusionforge", "version": __version__},
         })
@@ -198,10 +202,13 @@ def handle(message: dict[str, Any]) -> dict[str, Any] | None:
     if method == "tools/call":
         params = message.get("params") or {}
         name = params.get("name")
+        if name not in {tool["name"] for tool in tool_list()}:
+            return _error(msg_id, -32602, f"unknown tool {name}")
         try:
             value = call_tool(str(name), params.get("arguments") or {})
-        except KeyError:
-            return _error(msg_id, -32602, f"unknown tool {name}")
+        except KeyError as exc:
+            # A required argument was missing; the tool exists.
+            return _result(msg_id, {"content": [{"type": "text", "text": f"missing argument {exc}"}], "isError": True})
         except Exception as exc:  # noqa: BLE001 - returned to the client as a tool error
             debug(f"mcp tool {name} failed: {exc}")
             return _result(msg_id, {"content": [{"type": "text", "text": str(exc)}], "isError": True})
@@ -212,12 +219,38 @@ def handle(message: dict[str, Any]) -> dict[str, Any] | None:
     return _error(msg_id, -32601, f"method not found: {method}")
 
 
-def _read_message(stream: Any) -> dict[str, Any] | None:
+class _Session:
+    """Framing for one stdio session.
+
+    The MCP stdio transport is one JSON object per line. Content-Length headers
+    (the older LSP-style framing) are still read and answered in kind, so a
+    client that sends headers keeps working. The first message decides.
+    """
+
+    def __init__(self) -> None:
+        self.ndjson: bool | None = None
+
+
+def _read_message(stream: Any, session: _Session | None = None) -> dict[str, Any] | None:
     headers: dict[str, str] = {}
+    first = True
     while True:
         line = stream.readline()
         if not line:
             return None
+        if first and line.strip() == b"":
+            # Blank lines between newline-delimited messages carry nothing.
+            continue
+        if first and line.lstrip().startswith(b"{"):
+            if session is not None and session.ndjson is None:
+                session.ndjson = True
+            data = json.loads(line.decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("MCP message was not an object")
+            return data
+        first = False
+        if session is not None and session.ndjson is None:
+            session.ndjson = False
         if line in (b"\r\n", b"\n"):
             break
         decoded = line.decode("ascii", errors="replace")
@@ -237,21 +270,26 @@ def _read_message(stream: Any) -> dict[str, Any] | None:
     return data
 
 
-def _write_message(stream: Any, payload: dict[str, Any]) -> None:
+def _write_message(stream: Any, payload: dict[str, Any], session: _Session | None = None) -> None:
     raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    stream.write(f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw)
+    if session is None or session.ndjson is not False:
+        # ensure_ascii=False keeps text readable; json.dumps never emits a raw newline.
+        stream.write(raw + b"\n")
+    else:
+        stream.write(f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw)
     stream.flush()
 
 
 def serve() -> int:
     stdin = sys.stdin.buffer
     stdout = sys.stdout.buffer
+    session = _Session()
     debug("mcp serve")
     while True:
         try:
-            message = _read_message(stdin)
+            message = _read_message(stdin, session)
         except Exception as exc:  # noqa: BLE001
-            _write_message(stdout, _error(None, -32700, str(exc)))
+            _write_message(stdout, _error(None, -32700, str(exc)), session)
             continue
         if message is None:
             return 0
@@ -260,4 +298,4 @@ def serve() -> int:
         except Exception as exc:  # noqa: BLE001
             response = _error(message.get("id"), -32603, str(exc))
         if response is not None:
-            _write_message(stdout, response)
+            _write_message(stdout, response, session)
