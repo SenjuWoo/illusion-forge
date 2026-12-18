@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 1.2.1
-Commit: 2be95c9a7199
+Commit: 53e3688c26f3 (release v1.2.1; AGENTS.md learning-loop rule only, scores carried from 2be95c9a)
 Date: 2026-12-18
 Assessor: self-assessment by the implementing agent from fresh command output in this session (verify, CLI and MCP smokes against the installed libraries), not from the builder's memory alone
 Verdict: usable-with-gaps
