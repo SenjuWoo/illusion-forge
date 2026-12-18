@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- `AGENTS.md` gains the learning-loop rule: read `lesson-inbox/` before working and settle each lesson on its merits, and hand anything another owner's tool, forge or skill taught you to that owner through the bundle's lesson tool instead of editing their tree. No command or option changed.
+
 ## 1.2.0
 
 - The MCP server now speaks the MCP stdio transport: one JSON object per line. Before, it read only `Content-Length` headers, so Claude, Codex and other stdio clients got no answer at all. Header-framed clients still work; the first message decides the framing. `initialize` answers with the client's protocol version when it is 2024-11-05, 2025-03-26, 2025-06-18 or 2025-11-25. A tool call missing an argument is now a tool error, not "unknown tool".

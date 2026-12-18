@@ -4,9 +4,9 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.2.0
+Version: 1.2.1
 Commit: 2be95c9a7199
-Date: 2026-12-15
+Date: 2026-12-18
 Assessor: self-assessment by the implementing agent from fresh command output in this session (verify, CLI and MCP smokes against the installed libraries), not from the builder's memory alone
 Verdict: usable-with-gaps
 Bar: the utility editors shipped with the games (KKManager, HS2CharEdit) for direct manual editing. This forge is measured against its own bar instead: a prompt-driven CLI/MCP workbench whose writes are guarded and reversible, not a GUI editor.

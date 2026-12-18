@@ -31,6 +31,7 @@ MCP: `forge.cmd mcp` with the working directory set to this forge (stdio, newlin
 - Do not launch the game and do not copy the DLL in as part of a test.
 - `visual_checked` stays false until a person has looked at a maker screenshot from a run that this forge started.
 - Debug: `ILLUSIONFORGE_DEBUG=1` appends to `local/logs/illusionforge.log`.
+- Learning loop: before working, read `lesson-inbox/` and take each lesson on its merits: fix what it proves (with a test), apply what holds, reject the rest with the reason, and close it with the bundle's `TOOLS/lesson.py done`. Anything you learn about a tool, forge or skill someone else owns that the next agent should not have to rediscover goes to that owner with `TOOLS/lesson.py drop <owner>`, never as an edit to their tree; a defect is one case of that, not its scope.
 
 ## Records
 
