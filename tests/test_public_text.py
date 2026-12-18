@@ -15,8 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OWNER = "SenjuWoo"
-# Third-party sources cited by URL (the face slider field order).
-CITED_OWNERS = {"chasonjiang"}
+# Third-party sources cited by URL (the face slider field order, the upstream watch list).
+CITED_OWNERS = {"chasonjiang", "illusionmods", "bepinex"}
 BINARY = {".png", ".jpg", ".ico", ".dll", ".zip"}
 
 HOME_PATH = re.compile(r"(?i)\b[a-z]:[\\/]+(?:users|documents and settings)[\\/]+(?!public\b|default\b|<)[^\\/\s\"'`]+")
