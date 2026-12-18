@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "owner": "illusion-forge",
+  "upstreams": [
+    {
+      "id": "kkloader",
+      "kind": "pypi",
+      "source": "kkloader",
+      "tested": "0.1.24",
+      "adopt": "requirements.txt",
+      "note": "Range pin (>=0.1.24); also in pyproject.toml, docs/TOOLS.md names 0.1.24 as the tested reader."
+    },
+    {
+      "id": "pillow",
+      "kind": "pypi",
+      "source": "Pillow",
+      "tested": "10",
+      "adopt": "requirements.txt",
+      "note": "Range pin (>=10); the lower bound is recorded as tested."
+    },
+    {
+      "id": "setuptools",
+      "kind": "pypi",
+      "source": "setuptools",
+      "tested": "68",
+      "adopt": "pyproject.toml",
+      "note": "Range pin (>=68), build backend; Install.ps1 installs the same pin."
+    },
+    {
+      "id": "facial-data-extractor",
+      "kind": "manual",
+      "source": "https://github.com/ChasonJiang/Facial-Data-Extractor",
+      "tested": "unpinned",
+      "adopt": "knowledge/SOURCES.md",
+      "note": "Source of the vendored HS2 face slider order in src/illusionforge/data/hs2_face_sliders.json; no commit is recorded."
+    },
+    {
+      "id": "illusion-modding-api",
+      "kind": "manual",
+      "source": "https://github.com/IllusionMods/IllusionModdingAPI",
+      "tested": "unpinned",
+      "adopt": "docs/MAKER-BRIDGE.md",
+      "note": "Provides KKAPI.Maker.MakerAPI, which the bridge reaches by reflection; no version is stated in this tree."
+    },
+    {
+      "id": "koikatsu-hs2-games",
+      "kind": "manual",
+      "source": "Koikatsu and Honey Select 2 (Illusion game builds)",
+      "tested": "unpinned",
+      "adopt": "docs/CARD-FORMAT.md",
+      "note": "Card format and maker internals the forge reads; no game build is stated in this tree."
+    },
+    {
+      "id": "bepinex",
+      "kind": "manual",
+      "source": "https://github.com/BepInEx/BepInEx",
+      "tested": "unpinned",
+      "adopt": "docs/MAKER-BRIDGE.md",
+      "note": "The maker bridge plugin builds against the BepInEx and UnityEngine assemblies in the game folder."
+    },
+    {
+      "id": "dotnet-sdk",
+      "kind": "manual",
+      "source": "https://dotnet.microsoft.com/download",
+      "tested": "10",
+      "adopt": "plugins/JsonMini.Tests/JsonMini.Tests.csproj",
+      "note": "JsonMini.Tests targets net10.0 (README: .NET SDK 10); the plugin targets net472."
+    }
+  ]
+}
