@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 1.3.0
-Commit: the 1.3.0 commit (local; not pushed or released yet)
+Commit: e4792187bccc
 Date: 2026-12-22
 Assessor: self-assessment by the implementing agent from fresh command output in this session (verify, CLI and MCP smokes against the installed libraries), not from the builder's memory alone
 Verdict: usable-with-gaps
