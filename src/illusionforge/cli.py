@@ -26,7 +26,7 @@ from illusionforge import __version__
 from illusionforge.agent import CMD, EXIT_CODES, ForgeError, classify, envelope, plan, verify
 from illusionforge.bridge.client import DEFAULT_PORT, exchange
 from illusionforge.cards.apply import apply_to_file
-from illusionforge.cards.load import load_card
+from illusionforge.cards.load import card_fields, load_card
 from illusionforge.cards.sniff import sniff_path
 from illusionforge.discover import discover_games, doctor
 from illusionforge.mcp.server import capabilities, serve
@@ -37,7 +37,7 @@ from illusionforge.library.make import make_from_prompt, make_many_from_prompt
 from illusionforge.library.match import rank
 from illusionforge.spec.compile import compile_prompt
 from illusionforge.spec.describe import describe_card
-from illusionforge.spec.sliders import face_table
+from illusionforge.spec.sliders import listing
 
 # Listing commands stay under this many bytes unless --full is passed.
 LISTING_CEILING = 8 * 1024
@@ -227,10 +227,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     inspect = sub.add_parser("inspect", help="summarize a character card")
     inspect.add_argument("path")
-    inspect.set_defaults(func=lambda a: (_print(load_card(a.path).summary()) or 0))
+    inspect.add_argument("--fields", action="store_true", help="every face, body, hair and parameter field a spec's \"fields\" can set")
+    inspect.set_defaults(func=lambda a: (_print(card_fields(load_card(a.path)) if a.fields else load_card(a.path).summary()) or 0))
 
-    sliders = sub.add_parser("sliders", help="print the Honey Select 2 face slider table")
-    sliders.set_defaults(func=lambda _a: (_print(face_table()) or 0))
+    sliders = sub.add_parser("sliders", help="every face and body slider name and index, per game")
+    sliders.add_argument("--game", choices=("kk", "hs2"), help="one game, with the maker's label for each slider")
+    sliders.set_defaults(func=lambda a: (_print(listing(a.game)) or 0))
 
     index_cmd = sub.add_parser("index", help="read installed character cards into a local search cache")
     index_cmd.add_argument("--game", choices=("kk", "hs2"))

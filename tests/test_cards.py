@@ -84,7 +84,7 @@ class CardTests(unittest.TestCase):
             spec = {
                 "game": "hs2",
                 "face_sliders": {"face_width": 0.75, "70": 0.1},
-                "body_sliders": {"height": 0.9, "0": 0.4},
+                "body_sliders": {"height": 0.4},
                 "name": {"nickname": "Nope"},
             }
             if fullname:
@@ -103,7 +103,7 @@ class CardTests(unittest.TestCase):
                 untouched,
                 {
                     "game": "hs2",
-                    "body_sliders": {"height": 0.9},
+                    "body_sliders": {"not_a_slider": 0.9},
                     "name": {"nickname": "Nope"},
                     "face_sliders": {"70": 0.1, "not_a_slider": 0.2},
                 },
@@ -115,11 +115,7 @@ class CardTests(unittest.TestCase):
             self.assertEqual(edited.blocks["Coordinate"].data, card.blocks["Coordinate"].data)
             self.assertEqual(edited.blocks["KKEx"].data, card.blocks["KKEx"].data)
             self.assertEqual(sniff_bytes(dest.read_bytes())["game"], "hs2")
-            reasons = " ".join(item["reason"] for item in report["skipped"])
-            self.assertIn("Koikatsu", reasons)
             self.assertTrue(any("nickname" in item["field"] for item in report["skipped"]))
-            height_skipped = [item for item in report["skipped"] if "height" in item["field"]]
-            self.assertTrue(height_skipped)
             self.assertAlmostEqual(again["body_shape"][0], 0.4, places=5)
         self.assertEqual(_sha(HS2), before)
 

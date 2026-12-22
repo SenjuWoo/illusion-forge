@@ -18,7 +18,7 @@ from illusionforge.library.index import record_from_card
 from illusionforge.library.make import make_from_prompt, make_many_from_prompt
 from illusionforge.mcp.server import tool_list
 from illusionforge.spec.describe import describe_summary
-from illusionforge.spec.sliders import face_name_index
+from illusionforge.spec.sliders import resolve
 
 from installed import installed_card
 
@@ -54,15 +54,15 @@ class DescribeTests(unittest.TestCase):
         self.assertIn("blue eyes", described["prompt"])
         self.assertIn("pale skin", described["prompt"])
         self.assertIn("tall", described["prompt"].split(", "))
-        self.assertEqual(described["spec"]["body_sliders"], {"height": 0.85})
-        self.assertEqual(described["spec"]["face_sliders"], {"0": 0.1, "1": 0.9})
+        self.assertEqual(described["spec"]["body_sliders"], {"Height": 0.85})
+        self.assertEqual(described["spec"]["face_sliders"], {"FaceBaseW": 0.1, "FaceUpZ": 0.9})
         self.assertEqual(described["spec"]["sex"], 1)
         self.assertEqual(described["spec"]["hair_color"], [0.05, 0.05, 0.05, 1.0])
 
     def test_hs2_describe_uses_named_sliders_and_unmatched_colors_are_omitted(self) -> None:
-        index = face_name_index()["eye_width_1"]
+        index = resolve("hs2", "face", "EyeH")
         shape = [0.5] * (index + 1)
-        shape[index] = 0.9
+        shape[index] = shape[index - 1] = 0.9
         summary = {
             "game": "hs2",
             "sex": 0,
@@ -73,7 +73,7 @@ class DescribeTests(unittest.TestCase):
         }
         described = describe_summary(summary)
         self.assertIn("big eyes", described["prompt"])
-        self.assertEqual(described["spec"]["face_sliders"]["eye_width_1"], 0.9)
+        self.assertEqual(described["spec"]["face_sliders"]["EyeW"], 0.9)
         self.assertNotIn("hair", described["prompt"])
         self.assertEqual(described["spec"]["hair_color"], [0.90, 0.10, 0.90, 1.0])
 
@@ -199,4 +199,4 @@ class RealCardFeatureTests(unittest.TestCase):
         self.assertEqual(described["game"], "kk")
         self.assertEqual(described["sex"], 1)
         self.assertIn("koikatsu female", described["prompt"])
-        self.assertEqual(described["spec"]["face_sliders"]["0"], round(float(described["spec"]["face_sliders"]["0"]), 4))
+        self.assertEqual(len(described["spec"]["face_sliders"]), 52)

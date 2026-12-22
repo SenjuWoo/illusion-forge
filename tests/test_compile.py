@@ -14,8 +14,8 @@ class CompileTests(unittest.TestCase):
             None,
         )
         self.assertEqual(spec["game"], "hs2")
-        self.assertEqual(spec["face_sliders"]["face_width"], 0.75)
-        self.assertEqual(spec["face_sliders"]["eye_width_1"], 0.70)
+        self.assertEqual(spec["face_sliders"]["FaceBaseW"], 0.75)
+        self.assertEqual(spec["face_sliders"]["EyeW"], 0.70)
         self.assertEqual(spec["hair_color"], [0.05, 0.05, 0.05, 1.0])
         self.assertEqual(spec["eye_color"], [0.10, 0.20, 0.70, 1.0])
         self.assertEqual(spec["skin_color"], [0.98, 0.90, 0.86, 1.0])
@@ -27,18 +27,24 @@ class CompileTests(unittest.TestCase):
         self.assertTrue(any(item["text"] == "dress" for item in spec["unmapped"]))
         self.assertFalse(spec["body_sliders"])
 
-    def test_kk_height_and_no_face_names(self) -> None:
-        spec = compile_prompt("koikatsu tall woman with a wide face", None)
+    def test_kk_uses_its_own_sliders(self) -> None:
+        spec = compile_prompt("koikatsu tall woman with a wide face and a big nose", None)
         self.assertEqual(spec["game"], "kk")
-        self.assertEqual(spec["body_sliders"]["height"], 0.85)
+        self.assertEqual(spec["body_sliders"]["Height"], 0.85)
         self.assertEqual(spec["sex"], 1)
-        self.assertEqual(spec["face_sliders"], {})
-        self.assertTrue(any("Koikatsu" in item["reason"] for item in spec["unmapped"]))
+        self.assertEqual(spec["face_sliders"], {"FaceBaseW": 0.75})
+        self.assertEqual([item["text"] for item in spec["unmapped"]], ["big nose"])
+
+    def test_an_unquoted_name_stops_at_the_description(self) -> None:
+        spec = compile_prompt("koikatsu woman named Aoi Short with blue eyes", None)
+        self.assertEqual((spec["name"]["firstname"], spec["name"]["lastname"]), ("Aoi", "Short"))
+        self.assertEqual(spec["body_sliders"], {})
+        self.assertIsNotNone(spec["eye_color"])
 
     def test_explicit_game_wins(self) -> None:
         spec = compile_prompt("tall", "kk")
         self.assertEqual(spec["game"], "kk")
-        self.assertEqual(spec["body_sliders"]["height"], 0.85)
+        self.assertEqual(spec["body_sliders"]["Height"], 0.85)
 
     def test_both_games_is_an_error(self) -> None:
         with self.assertRaises(ValueError):
@@ -70,9 +76,9 @@ class CompileTests(unittest.TestCase):
         very = compile_prompt("koikatsu very short hair", None)
         self.assertEqual(very["body_sliders"], {})
         short = compile_prompt("koikatsu short woman", None)
-        self.assertEqual(short["body_sliders"]["height"], 0.25)
+        self.assertEqual(short["body_sliders"]["Height"], 0.25)
         later = compile_prompt("koikatsu woman with short hair who is short", None)
-        self.assertEqual(later["body_sliders"]["height"], 0.25)
+        self.assertEqual(later["body_sliders"]["Height"], 0.25)
         punct = compile_prompt("koikatsu woman with short hair,", None)
         self.assertEqual(punct["body_sliders"], {})
 
@@ -88,5 +94,5 @@ class CompileTests(unittest.TestCase):
 
     def test_sliders_stay_inside_0_and_1(self) -> None:
         spec = compile_prompt("hs2 small face and slim face and narrow face", None)
-        self.assertGreaterEqual(spec["face_sliders"]["face_width"], 0.0)
-        self.assertLessEqual(spec["face_sliders"]["face_width"], 1.0)
+        self.assertGreaterEqual(spec["face_sliders"]["FaceBaseW"], 0.0)
+        self.assertLessEqual(spec["face_sliders"]["FaceBaseW"], 1.0)

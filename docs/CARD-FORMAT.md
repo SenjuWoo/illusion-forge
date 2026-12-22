@@ -10,12 +10,12 @@ Measured on that card:
 
 - `shapeValueFace` length 52
 - `shapeValueBody` length 44
-- body index 0 is height
+- names for all 52 face and 44 body indexes: `illusion-forge sliders --game kk`
 - `sex` was 1
 - colors are four floats in 0..1: skin `skinMainColor`, hair part `baseColor` (also `startColor` and `endColor` when present), eyes `pupil[].baseColor`, eyebrows `eyebrowColor`
 - clothes part 0 has an integer `id`
 
-Named Honey Select 2 face sliders are not written onto this 52-float list.
+The two games use the same slider names at different indexes: `BustSize` is body 4 here and body 1 on Honey Select 2.
 
 ## Honey Select 2
 
@@ -23,9 +23,7 @@ Marker `【AIS_Chara】`, product 100, version `1.0.0` on the card that was read
 
 Measured on that card:
 
-- face length 59, which matches the name table
-- body length 33
-- no verified body name, including height
+- face length 59 and body length 33, all named: `illusion-forge sliders --game hs2`. Height is body index 0, as on Koikatsu
 - `sex` was 1
 - `fullname` was present; `nickname` was not
 - skin color field is `skinColor`
@@ -33,6 +31,8 @@ Measured on that card:
 - hair part colors include `baseColor`, `topColor`, and `underColor`
 - blocks: KKEx, Custom, Coordinate, Parameter, GameInfo, Status, Parameter2, GameInfo2
 - Coordinate's version string is `0.0.0`, and the Koikatsu outfit parser raises `UnicodeDecodeError` on those bytes. The block is copied through.
+
+`body` also stores `bustSoftness`, `bustWeight`, `areolaSize`, `nipId`, `nipColor`, `underhairId`, `underhairColor`, `detailId`, `detailPower` and `skinGlossPower` in both games. `illusion-forge inspect <card> --fields` prints every stored value; a spec sets one with `"fields": {"body.areolaSize": 0.8}`.
 
 An edit reserializes only Custom and Parameter. The other block payloads stay the bytes they were loaded with. A load that changes nothing writes the original file bytes.
 

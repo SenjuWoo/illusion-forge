@@ -122,6 +122,6 @@ class McpTests(unittest.TestCase):
         self.assertIn("illusion_bridge", names)
         body = json.loads(compiled["result"]["content"][0]["text"])
         self.assertEqual(body["game"], "kk")
-        self.assertEqual(body["body_sliders"]["height"], 0.25)
+        self.assertEqual(body["body_sliders"]["Height"], 0.25)
         self.assertFalse(compiled["result"]["isError"])
         self.assertEqual(proc.returncode, 0)

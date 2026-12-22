@@ -27,14 +27,6 @@
       "note": "Range pin (>=68), build backend; Install.ps1 installs the same pin."
     },
     {
-      "id": "facial-data-extractor",
-      "kind": "manual",
-      "source": "https://github.com/ChasonJiang/Facial-Data-Extractor",
-      "tested": "unpinned",
-      "adopt": "knowledge/SOURCES.md",
-      "note": "Source of the vendored HS2 face slider order in src/illusionforge/data/hs2_face_sliders.json; no commit is recorded."
-    },
-    {
       "id": "illusion-modding-api",
       "kind": "manual",
       "source": "https://github.com/IllusionMods/IllusionModdingAPI",

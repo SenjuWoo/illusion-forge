@@ -77,7 +77,7 @@ class UsageEnvelopeTests(unittest.TestCase):
         for args in (("--json", "compile", "koikatsu tall woman"), ("compile", "koikatsu tall woman", "--json")):
             done = run_cli(*args)
             self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertEqual(json.loads(done.stdout)["body_sliders"]["height"], 0.85)
+            self.assertEqual(json.loads(done.stdout)["body_sliders"]["Height"], 0.85)
 
     def test_output_is_compact_when_not_a_terminal(self) -> None:
         done = run_cli("compile", "koikatsu tall woman")

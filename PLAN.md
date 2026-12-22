@@ -17,7 +17,7 @@ Open rows only. Finished work leaves at release; `CHANGELOG.md` and git are the 
 | # | Step | Gate |
 |---|---|---|
 | 6 | One approved real `illusion-forge export "<prompt>" --approve-gamedir` per game, then `index` and confirm the card through `match`/`describe` | operator approval |
-| 7 | Refresh the README presentation screenshots from a 1.2.0 run | after 6 |
+| 7 | Refresh the README presentation screenshots from a 1.3.0 run | after 6 |
 
 ## Operator decisions
 

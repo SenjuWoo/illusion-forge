@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0
+
+- Ordinary descriptions work. `make "koikatsu woman with long red hair, huge breasts and pale skin"` used to end in "no library card matched", because words such as long, huge or breasts were searched as character names. Descriptions no longer count as names, words about looks and clothes are optional hits, and a name that really is not installed gives an error that names the word and the command to run without it. `match` and `make` list words that had no effect in `unmatched_words`.
+- Every face and body slider of both games has a name, taken from the games' own code: 52 face and 44 body on Koikatsu, 59 and 33 on Honey Select 2. `sliders --game kk|hs2` prints them with the maker's labels. Koikatsu faces were numbers only before, and height was the only named body slider. Old Honey Select 2 names still work.
+- New body phrases for both games: bust, waist, hips, ass, thighs, shoulders, nipples and areolas. Koikatsu now takes face phrases, and Honey Select 2 takes height. Bust and height also help choose the base card. Run `index` once after updating.
+- `"fields"` in a spec sets any other value stored on the card (hair ids, pupil size, makeup, `areolaSize`, `bustSoftness`, personality). `inspect --fields` lists them all.
+- Fixed: sliders outside 0..1 were cut back to that range, which changed the character on most community cards when `describe` output was applied. They are now written as given.
+- Fixed: `named Aoi Tanaka with blue eyes` stored the rest of the sentence in the name, and a name such as "Tall" was also read as a description.
+- `describe` includes every body slider. `plan` has a route for matching a photo or reference picture.
+- Bridge payloads that use slider names must say `"game"`, since the same name has a different index in each game.
+
 ## 1.2.1
 
 - `AGENTS.md` gains the learning-loop rule: read `lesson-inbox/` before working and settle each lesson on its merits, and hand anything another owner's tool, forge or skill taught you to that owner through the bundle's lesson tool instead of editing their tree. No command or option changed.

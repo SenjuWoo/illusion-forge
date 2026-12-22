@@ -27,7 +27,8 @@ maker screenshot. The forge does not ship game files.
 
 - **Cards read and written safely.** A card is identified from the marker after the PNG `IEND` chunk. Koikatsu cards go through [kkloader](https://pypi.org/project/kkloader/); Honey Select 2 cards through the header described in [docs/CARD-FORMAT.md](docs/CARD-FORMAT.md). Edits are written to a temp file and swapped in, and a load that changes nothing writes the original bytes.
 - **Your own library as the base.** `index` reads every card under the games' `UserData/chara`, and `match` and `make` search it by file name, character name, stock personality, and hair, eye and skin color. A name that is not installed returns no card instead of a random neighbour.
-- **Edits, not resets.** Face phrases are deltas on the chosen card's sliders. Its outfit is kept. Hair, eye, eyebrow and skin colors, Koikatsu height, name and sex are written only when the card has that field.
+- **Edits, not resets.** Face and body phrases (eyes, mouth, bust, waist, hips, ass, thighs, height) move the chosen card's own sliders. Its outfit is kept.
+- **Every slider by name.** `sliders` lists all face and body sliders of both games under the games' own names, and a spec can also set any other stored value: hair ids, pupils, makeup, `areolaSize`, `bustSoftness`. `describe` turns a card into an exact spec and `apply` writes it onto another card, values outside 0..1 included.
 - **Game folders stay read-only.** `make` always refuses a destination inside a game install. Writing into a game folder happens only through `apply`, `export` or `install-card` with `--approve-gamedir`, and `export`/`install-card` refuse an existing destination unless you also pass `--overwrite`. The MCP tools cannot set that override at all.
 - **A live maker bridge.** The plugin listens on `127.0.0.1:47331` and applies a spec by reflection while the character maker is open. It is installed only with `install-bridge --approve`.
 - **JSON and MCP.** Every command prints JSON, and `illusion-forge mcp` speaks MCP on stdin/stdout with the same operations.
@@ -103,8 +104,8 @@ data behind it and does not re-render the picture:
 | `plan REQUEST` | Routes a plain-language request to the commands that fit |
 | `verify [--quick]` | The local gate: unit tests plus the JsonMini self-test (`--quick` skips dotnet) |
 | `sniff CARD` | Names the game from the marker after `IEND` |
-| `inspect CARD` | Summarizes a card: name, sex, personality, slider counts, colors, blocks |
-| `sliders` | Prints the Honey Select 2 face slider names and indexes |
+| `inspect CARD [--fields]` | Summarizes a card: name, sex, personality, slider counts, colors, blocks. `--fields` lists every stored value a spec can set |
+| `sliders [--game kk\|hs2]` | Every face and body slider name and index; one game adds the maker's label |
 | `index [--game kk\|hs2]` | Reads installed cards into the local search cache |
 | `match PROMPT [--game] [--limit N]` | Closest installed cards, with the reasons for each score |
 | `make PROMPT [--game] [--dest PATH] [--count N] [--dry-run]` | Copies the closest card and applies the prompt on top. `--count` writes variants from distinct base cards into a directory, with a batch manifest |
@@ -131,8 +132,6 @@ codes: 0 ok, 1 failed, 2 usage error or refused write, 4 missing dependency.
 - It does not click maker sliders
 - It does not turn clothing words into item ids
 - Honey Select 2 outfit blocks are copied unchanged
-- Named face sliders are Honey Select 2 only. Koikatsu face edits use a numeric index inside that card's face length
-- The only named body slider is Koikatsu height, `shapeValueBody` index 0
 - Material Editor, ABMX, and overlay textures are not applied
 - No maker screenshot has been reviewed. Responses keep `visual_checked` false
 - An `export`/`install-card` write into a real game folder has not been run yet: both were tested against a fake game root in a temp folder, and against the installed games only `--dry-run` previews ran (1.1.0)
@@ -155,7 +154,7 @@ in [docs/MAKER-BRIDGE.md](docs/MAKER-BRIDGE.md).
 ## How it works
 
 - `src/illusionforge/cards` reads, sniffs and writes cards. Only the Custom and Parameter blocks are reserialized; every other block keeps the bytes it was loaded with.
-- `src/illusionforge/spec` is the phrase table ([docs/PROMPT-TO-CARD.md](docs/PROMPT-TO-CARD.md)) and the Honey Select 2 slider names, which follow the field order in [Facial Data Extractor](https://github.com/ChasonJiang/Facial-Data-Extractor/blob/main/src/face_data_utils.py).
+- `src/illusionforge/spec` is the phrase table ([docs/PROMPT-TO-CARD.md](docs/PROMPT-TO-CARD.md)) and the slider names of both games, read from their own enums ([knowledge/SOURCES.md](knowledge/SOURCES.md)).
 - `src/illusionforge/library` builds the index and ranks cards: a file or character name beats a personality, which beats color and height.
 - `src/illusionforge/bridge` is the localhost client; `plugins/MakerBridge` is the BepInEx plugin, which drives `KKAPI.Maker.MakerAPI` and the live character by reflection.
 - `src/illusionforge/mcp` is the stdio MCP server. `skills/illusion-forge` is a short agent skill for this checkout.
@@ -168,9 +167,9 @@ forge.cmd verify            # unit tests plus the JsonMini self-test
 forge.cmd verify --quick    # unit tests only
 ```
 
-`Run-Tests.bat` is the same gate. Card round-trips run
-only when a game install is configured; a checkout without one skips those
-tests. CI runs the Python suite on Ubuntu and Windows and the JSON self-test on
+`Run-Tests.bat` is the same gate. Card edits are tested on
+small cards built in memory; round-trips on real cards also run when a game
+install is configured. CI runs the Python suite on Ubuntu and Windows and the JSON self-test on
 Ubuntu.
 
 Set `ILLUSIONFORGE_DEBUG=1` to append to `local/logs/illusionforge.log`.

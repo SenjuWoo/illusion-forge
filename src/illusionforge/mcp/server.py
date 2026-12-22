@@ -12,9 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from illusionforge import __version__
+from illusionforge.agent import ForgeError
 from illusionforge.bridge.client import exchange
 from illusionforge.cards.apply import apply_to_file
-from illusionforge.cards.load import load_card
+from illusionforge.cards.load import card_fields, load_card
 from illusionforge.cards.sniff import sniff_path
 from illusionforge.discover import doctor
 from illusionforge.library.index import build_index, load_index
@@ -24,7 +25,7 @@ from illusionforge.logutil import debug
 from illusionforge.paths import forge_root
 from illusionforge.spec.compile import compile_prompt
 from illusionforge.spec.describe import describe_card
-from illusionforge.spec.sliders import face_table, slider_rows
+from illusionforge.spec.sliders import listing
 
 PROTOCOL = "2024-11-05"
 # The tools/list and tools/call shapes used here are the same in these revisions,
@@ -40,11 +41,8 @@ def capabilities() -> dict[str, Any]:
         "offline": ["doctor", "sniff", "inspect", "describe", "compile", "apply", "sliders", "index", "match", "make", "export", "install-card"],
         "library": "index reads UserData/chara and make copies the closest card, then applies only the prompt's differences. The outfit on that card is kept.",
         "maker_bridge": ["ping", "status", "apply", "dump_catalog", "screenshot"],
-        "face_sliders": {
-            "hs2": "named from data/hs2_face_sliders.json (fde_face_v1, 59 names)",
-            "kk": "numeric indexes only; a measured card had 52 face floats",
-        },
-        "body_sliders": {"kk_height": "shapeValueBody[0]", "hs2": "numeric index only, no named height"},
+        "sliders": "every face and body slider of both games by name (sliders lists them): kk 52 face and 44 body, hs2 59 face and 33 body",
+        "fields": "any other stored face, body, hair or parameter value by dotted path (inspect --fields lists them): ids, colors, bustSoftness, areolaSize, pupil size, personality",
         "not_in_this_version": [
             "Material Editor",
             "ABMX bone sliders",
@@ -69,7 +67,7 @@ def tool_list() -> list[dict[str, Any]]:
         _tool("illusion_doctor", "Find Koikatsu and Honey Select 2 installs and nearby utility programs.", {}, []),
         _tool("illusion_capabilities", "List what this forge can change and what it leaves alone.", {}, []),
         _tool("illusion_sniff", "Read the marker after the PNG and name the game.", {"path": {"type": "string"}}, ["path"]),
-        _tool("illusion_inspect", "Summarize a character card without writing it.", {"path": {"type": "string"}}, ["path"]),
+        _tool("illusion_inspect", "Summarize a character card without writing it. fields=true returns every stored face, body, hair and parameter value instead.", {"path": {"type": "string"}, "fields": {"type": "boolean"}}, ["path"]),
         _tool("illusion_describe", "Describe a card as prompt words plus the exact spec values stored on it. Does not write.", {"path": {"type": "string"}}, ["path"]),
         _tool(
             "illusion_compile",
@@ -79,7 +77,7 @@ def tool_list() -> list[dict[str, Any]]:
         ),
         _tool(
             "illusion_apply",
-            "Write a changed card outside the game folders. A destination inside a game install is refused. The CLI flag --approve-gamedir is not exposed here.",
+            "Write a changed card outside the game folders. spec keys: face_sliders and body_sliders (names from illusion_sliders), hair_color, eye_color, eyebrow_color, skin_color, name, sex, fields (dotted paths from illusion_inspect fields=true). A destination inside a game install is refused. The CLI flag --approve-gamedir is not exposed here.",
             {
                 "source": {"type": "string"},
                 "dest": {"type": "string"},
@@ -95,7 +93,7 @@ def tool_list() -> list[dict[str, Any]]:
             {"op": {"type": "string"}, "payload": {"type": "object"}, "port": {"type": "integer"}},
             ["op"],
         ),
-        _tool("illusion_sliders", "Return the Honey Select 2 face slider names and their indexes.", {}, []),
+        _tool("illusion_sliders", "Face and body slider names and indexes for both games, or one game with the maker's labels.", {"game": {"type": "string"}}, []),
         _tool(
             "illusion_index",
             "Read installed character cards into the local search cache. Does not write into the game.",
@@ -144,7 +142,8 @@ def call_tool(name: str, args: dict[str, Any] | None) -> Any:
     if name == "illusion_sniff":
         return sniff_path(args["path"])
     if name == "illusion_inspect":
-        return load_card(args["path"]).summary()
+        card = load_card(args["path"])
+        return card_fields(card) if args.get("fields") else card.summary()
     if name == "illusion_describe":
         return describe_card(args["path"])
     if name == "illusion_compile":
@@ -156,8 +155,7 @@ def call_tool(name: str, args: dict[str, Any] | None) -> Any:
         payload["op"] = args["op"]
         return exchange(payload, port=int(args.get("port") or 47331))
     if name == "illusion_sliders":
-        table = face_table()
-        return {"id": table.get("id"), "source": table.get("source"), "note": table.get("note"), "sliders": slider_rows()}
+        return listing(args.get("game") or None)
     if name == "illusion_index":
         return build_index(args.get("game"))
     if name == "illusion_match":
@@ -211,7 +209,8 @@ def handle(message: dict[str, Any]) -> dict[str, Any] | None:
             return _result(msg_id, {"content": [{"type": "text", "text": f"missing argument {exc}"}], "isError": True})
         except Exception as exc:  # noqa: BLE001 - returned to the client as a tool error
             debug(f"mcp tool {name} failed: {exc}")
-            return _result(msg_id, {"content": [{"type": "text", "text": str(exc)}], "isError": True})
+            text = str(exc) + (f"; {exc.fix}" if isinstance(exc, ForgeError) else "")
+            return _result(msg_id, {"content": [{"type": "text", "text": text}], "isError": True})
         text = json.dumps(value, ensure_ascii=False, default=str)
         return _result(msg_id, {"content": [{"type": "text", "text": text}], "isError": False})
     if msg_id is None:

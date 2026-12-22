@@ -11,33 +11,37 @@ import socket
 from typing import Any
 
 from illusionforge.logutil import debug
-from illusionforge.spec.sliders import face_name_index
+from illusionforge.spec.sliders import resolve
 
 DEFAULT_PORT = 47331
 _MAX = 1024 * 1024
 
 
 def prepare_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    """Turn Honey Select 2 face names into indexes before the plugin sees them.
+    """Turn slider names into indexes before the plugin sees them.
 
-    The plugin only accepts numeric slider keys. The name table stays in one
-    JSON file on the Python side so the two copies cannot drift.
+    The plugin only accepts numeric slider keys, and the same name has a
+    different index in each game, so a payload that uses names says which game.
     """
     if payload.get("op") != "apply":
         return payload
-    sliders = payload.get("face_sliders")
-    if not isinstance(sliders, dict):
-        return payload
-    names = face_name_index()
-    rewritten: dict[str, Any] = {}
-    for key, value in sliders.items():
-        text = str(key)
-        if text in names:
-            rewritten[str(names[text])] = value
-        else:
-            rewritten[text] = value
+    if payload.get("fields"):
+        raise ValueError("the maker bridge does not take fields; write them on the card file with apply")
     prepared = dict(payload)
-    prepared["face_sliders"] = rewritten
+    for part in ("face", "body"):
+        sliders = payload.get(f"{part}_sliders")
+        if not isinstance(sliders, dict):
+            continue
+        rewritten: dict[str, Any] = {}
+        for key, value in sliders.items():
+            text = str(key)
+            if not text.lstrip("-").isdigit():
+                if payload.get("game") not in ("kk", "hs2"):
+                    raise ValueError(f'slider name {text} needs "game": "kk" or "hs2" in the payload')
+                index = resolve(str(payload["game"]), part, text)
+                text = text if index is None else str(index)
+            rewritten[text] = value
+        prepared[f"{part}_sliders"] = rewritten
     return prepared
 
 

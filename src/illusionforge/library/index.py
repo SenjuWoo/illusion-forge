@@ -20,9 +20,11 @@ from illusionforge.cards.sniff import sniff_bytes
 from illusionforge.discover import discover_games, local_config
 from illusionforge.logutil import debug
 from illusionforge.paths import forge_root
+from illusionforge.spec.sliders import resolve
 
 # 2: Honey Select 2 eye colour is read from pupil[].pupilColor; older caches lack it.
-INDEX_VERSION = 2
+# 3: height for both games, and bust.
+INDEX_VERSION = 3
 _TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 # One process, one parsed catalog. The key is the cache file's size and mtime.
 # Callers must not mutate the returned card dicts.
@@ -139,12 +141,11 @@ def record_from_card(card: Any, path: Path, chara_root: Path) -> dict[str, Any]:
         last = param.get("lastname") if isinstance(param.get("lastname"), str) else ""
         full = " ".join(part for part in (first.strip(), last.strip()) if part)
     shape = body.get("shapeValueBody") if isinstance(body, dict) else None
-    height = None
-    if card.game == "kk" and isinstance(shape, list) and shape:
-        try:
-            height = round(float(shape[0]), 4)
-        except (TypeError, ValueError):
-            height = None
+    sizes: dict[str, float | None] = {}
+    for key, slider in (("height", "Height"), ("bust", "BustSize")):
+        index = resolve(card.game, "body", slider)
+        value = shape[index] if isinstance(shape, list) and index is not None and index < len(shape) else None
+        sizes[key] = round(float(value), 4) if isinstance(value, (int, float)) else None
     skin = None
     if isinstance(body, dict):
         skin = body.get("skinMainColor", body.get("skinColor"))
@@ -163,7 +164,7 @@ def record_from_card(card: Any, path: Path, chara_root: Path) -> dict[str, Any]:
         "hair": _rgb(_hair_color(hair if isinstance(hair, dict) else {})),
         "eye": _rgb(_eye_color(face if isinstance(face, dict) else {})),
         "skin": _rgb(skin),
-        "height": height,
+        **sizes,
         "vanilla_label": vanilla_label(path, chara_root),
         "size": stat.st_size,
         "mtime": int(stat.st_mtime),

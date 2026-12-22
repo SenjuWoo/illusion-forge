@@ -36,9 +36,6 @@ class KkCard:
         debug(f"kk load path={path} blocks={getattr(kc, 'blockdata', [])}")
         return cls(kc, original, path)
 
-    def face_index_names(self) -> dict[str, int]:
-        return {}
-
     def peek_face(self) -> dict[str, Any]:
         return self.kc["Custom"].data["face"]
 

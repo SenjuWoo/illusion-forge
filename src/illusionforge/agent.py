@@ -93,6 +93,14 @@ def classify(exc: BaseException, command: str | None, port: int | None = None) -
 # --- plan ---------------------------------------------------------------
 
 _ROUTES: tuple[tuple[str, tuple[str, ...], list[tuple[str, str]]], ...] = (
+    ("likeness", ("photo", "picture", "image", "reference", "look like", "looks like", "lookalike", "likeness", "clone",
+                  "resemble", "resembles", "recreate", "replicate"), [
+        ("{cmd} sliders --game {g}", "every face and body slider by name; you read the picture and choose the values"),
+        ("{cmd} match \"<the sex, hair, eyes, skin and build you see>\" --game {g}", "a base card close to the picture"),
+        ("{cmd} describe <base.png>", "that card's exact spec: edit its values into spec.json"),
+        ("{cmd} inspect <base.png> --fields", "hair ids, pupil size, makeup, areola and other values for the spec's fields"),
+        ("{cmd} apply --source <base.png> --dest out/cards/new.png --spec spec.json", "writes outside the game; compare a maker screenshot with the picture, then adjust the numbers"),
+    ]),
     ("maker", ("maker", "bridge", "live", "screenshot", "plugin", "dll"), [
         ("{cmd} build-bridge{game}", "compile the maker plugin against the installed game (no game write)"),
         ("{cmd} install-bridge --game {g} --approve", "operator only: copies the DLL into BepInEx/plugins"),
@@ -107,12 +115,13 @@ _ROUTES: tuple[tuple[str, tuple[str, ...], list[tuple[str, str]]], ...] = (
         ("{cmd} describe <card.png>", "prompt words plus the exact spec stored on the card"),
     ]),
     ("edit", ("edit", "change", "apply", "modify", "tweak"), [
-        ("{cmd} inspect <card.png>", "face and body lengths before choosing indexes"),
-        ("{cmd} compile \"{prompt}\"{game}", "the phrase-table spec, no model"),
+        ("{cmd} describe <card.png>", "the exact spec stored on the card"),
+        ("{cmd} sliders --game {g}", "every face and body slider by name"),
+        ("{cmd} inspect <card.png> --fields", "every other stored value, settable through the spec's fields"),
         ("{cmd} apply --source <card.png> --dest out/cards/new.png --spec spec.json", "writes outside the game"),
     ]),
-    ("sliders", ("slider", "face name", "index"), [
-        ("{cmd} sliders", "Honey Select 2 face slider names and indexes"),
+    ("sliders", ("slider", "sliders", "face name", "index"), [
+        ("{cmd} sliders --game {g}", "face and body slider names, indexes and maker labels"),
     ]),
     ("make", ("make", "create", "new", "character", "card", "woman", "man", "girl", "boy"), [
         ("{cmd} index", "once: read installed cards into the local search cache"),
@@ -128,7 +137,7 @@ def plan(request: str) -> dict[str, Any]:
     text = " ".join(request.split())
     low = text.casefold()
     game = None
-    if re.search(r"\b(hs2|honey\s*select\s*2|honeyselect2)\b", low):
+    if re.search(r"\b(hs2|honey\s*select(?:\s*2)?|honeyselect2)\b", low):
         game = "hs2"
     elif re.search(r"\b(koikatsu|koikatu|kk)\b", low):
         game = "kk"
@@ -145,7 +154,7 @@ def plan(request: str) -> dict[str, Any]:
     if not routes:
         steps.append({"command": f"{CMD} capabilities", "why": "what this forge can and cannot change"})
     notes = ["Commands marked operator only need an approve flag that a person types."]
-    if not game and routes and routes[0] in ("make", "export", "edit"):
+    if not game and routes and routes[0] in ("make", "export", "edit", "likeness"):
         notes.append("The request named no game: add koikatsu or honey select 2, or pass --game kk|hs2.")
     return {
         "ok": True,

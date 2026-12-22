@@ -163,10 +163,11 @@ class RankTests(unittest.TestCase):
         ranked = rank("koikatsu short woman", [named, stock], {})
         self.assertNotIn("short", ranked["query"])
         self.assertEqual(ranked["hits"][0]["path"], "female/Gyaru.png")
-        hair = rank("koikatsu short hair", [named, stock], {})
-        self.assertIn("short", hair["query"])
-        self.assertEqual(hair["hits"][0]["path"], "[Community]/Short.png")
-
+        hair = rank("koikatsu woman with short hair", [named, stock], {})
+        self.assertFalse(hair["confident"])
+        asked = rank('koikatsu woman named "Short"', [named, stock], {})
+        self.assertEqual(asked["hits"][0]["path"], "[Community]/Short.png")
+        self.assertTrue(asked["confident"])
 
     def test_eye_color_word_is_not_a_card_name(self) -> None:
         # A card named Blue is not what "blue eyes" asks for. The eye color

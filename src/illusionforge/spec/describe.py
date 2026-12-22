@@ -16,8 +16,8 @@ from typing import Any
 
 from illusionforge.cards.edit import color4
 from illusionforge.cards.load import load_card
-from illusionforge.spec.compile import _COLORS, _FACE, _HEIGHT, _SKIN
-from illusionforge.spec.sliders import face_name_index
+from illusionforge.spec.compile import _BODY, _BUST, _COLORS, _FACE, _HEIGHT, _SKIN
+from illusionforge.spec.sliders import names
 
 _GAME_WORDS = {"kk": "koikatsu", "hs2": "honey select 2"}
 
@@ -53,6 +53,12 @@ def _height_word(value: Any) -> str | None:
     return phrase if abs(best - number) <= 0.12 else None
 
 
+def _named(game: Any, part: str, shape: list[Any]) -> dict[str, float]:
+    """Every value under its slider name; an index past the table keeps its number."""
+    labels = names(str(game), part) if game in _GAME_WORDS else []
+    return {labels[i] if i < len(labels) else str(i): round(float(value), 4) for i, value in enumerate(shape)}
+
+
 def describe_summary(summary: dict[str, Any], path: str | Path | None = None) -> dict[str, Any]:
     """Build prompt text and an exact spec from a card ``summary()`` dict."""
     game = summary.get("game")
@@ -77,32 +83,18 @@ def describe_summary(summary: dict[str, Any], path: str | Path | None = None) ->
     if skin_word:
         attrs.append(skin_word)
 
-    face_sliders: dict[str, Any] = {}
-    if game == "hs2":
-        name_index = face_name_index()
-        by_index = {index: label for label, index in name_index.items()}
-        for index in sorted(by_index):
-            if index < len(face_shape):
-                face_sliders[by_index[index]] = round(float(face_shape[index]), 4)
-        for phrases, slider, delta in _FACE:
-            index = name_index.get(slider)
-            if index is None or index >= len(face_shape):
-                continue
-            value = float(face_shape[index])
-            if delta > 0 and value >= 0.65:
+    face_sliders = _named(game, "face", face_shape)
+    body_sliders = _named(game, "body", body_shape)
+    for rows, values in ((_FACE, face_sliders), (_BODY, body_sliders)):
+        for phrases, sliders, delta in rows:
+            held = [values[name] for name in sliders.get(str(game), ()) if name in values]
+            if held and (min(held) >= 0.65 if delta > 0 else max(held) <= 0.35):
                 attrs.append(phrases[0])
-            elif delta < 0 and value <= 0.35:
-                attrs.append(phrases[0])
-    else:
-        face_sliders = {str(i): round(float(v), 4) for i, v in enumerate(face_shape)}
-
-    body_sliders: dict[str, Any] = {}
-    if game == "kk" and body_shape:
-        try:
-            body_sliders["height"] = round(float(body_shape[0]), 4)
-        except (TypeError, ValueError):
-            pass
-        word = _height_word(body_shape[0])
+    if "BustSize" in body_sliders:
+        phrases, _value = min(_BUST, key=lambda row: abs(row[1] - body_sliders["BustSize"]))
+        attrs.append(phrases[0])
+    if "Height" in body_sliders:
+        word = _height_word(body_sliders["Height"])
         if word:
             attrs.append(word)
 
@@ -117,8 +109,6 @@ def describe_summary(summary: dict[str, Any], path: str | Path | None = None) ->
         "Derived from fields stored on the card. Spec slider and color values are exact; prompt color and height words are the nearest phrase-table word and are omitted when none is close.",
         "Applying this spec with apply writes those field values on a copy of a card. It is not a claim about a rendered likeness, and visual_checked stays false.",
     ]
-    if game != "hs2":
-        notes.append("Koikatsu face values are numeric indexes into this card's face length; there is no verified name map to invert.")
     spec = {
         "game": game,
         "face_sliders": face_sliders,

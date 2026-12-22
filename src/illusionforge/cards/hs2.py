@@ -27,7 +27,6 @@ from illusionforge.cards.binary import (
 from illusionforge.cards.edit import eye_color
 from illusionforge.cards.sniff import png_end
 from illusionforge.logutil import debug
-from illusionforge.spec.sliders import face_name_index
 
 
 class RawBlock:
@@ -89,9 +88,6 @@ class Hs2Card:
         if name not in self.blocks:
             raise KeyError(f"this Honey Select 2 card has no {name} block")
         return self.blocks[name]
-
-    def face_index_names(self) -> dict[str, int]:
-        return face_name_index()
 
     def _custom_block(self) -> Custom:
         if self._custom is None:

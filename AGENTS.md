@@ -16,8 +16,8 @@ Exit codes: `0` ok, `1` the action failed, `2` usage error, invalid input or a r
 
 1. `illusion-forge index` once, then `illusion-forge match "<prompt>"` for the closest installed cards.
 2. `illusion-forge make "<prompt>" --dry-run`, then `illusion-forge make "<prompt>"` (writes under `out/cards`).
-3. `illusion-forge inspect <card>` before choosing slider indexes; `illusion-forge describe <card>` for prompt words plus the exact spec.
-4. `illusion-forge compile "<prompt>" --game kk` for a spec; `illusion-forge apply --source <card> --dest <outside the game> --spec <file>` to write it.
+3. `illusion-forge describe <card>` for prompt words plus the exact spec; `illusion-forge inspect <card> --fields` for every other stored value (hair ids, pupils, makeup, `areolaSize`, `bustSoftness`), which a spec sets through `"fields": {"body.areolaSize": 0.8}`.
+4. The phrase table is a shortcut, not the limit. For a picture or a detailed brief, choose the values yourself: edit the `describe` spec of a close base card, then `illusion-forge apply --source <card> --dest <outside the game> --spec <file>`. `illusion-forge compile "<prompt>" --game kk` prints what the table alone gives.
 5. `illusion-forge export "<prompt>" --dry-run` previews a game install. The write itself needs `--approve-gamedir`, which only the operator types.
 
 MCP: `forge.cmd mcp` with the working directory set to this forge (stdio, newline-delimited JSON, 12 tools). Fragment: `integration/COMPANIONS.illusion-forge.json`; registry entry: `uabs-companion.json`.
@@ -26,7 +26,7 @@ MCP: `forge.cmd mcp` with the working directory set to this forge (stdio, newlin
 
 - Game installs are read-only unless the operator passes `--approve-gamedir` (`apply`, `export`, `install-card`) or `install-bridge --approve`. The MCP tools cannot write inside a game folder, and `make` has no override.
 - Do not invent slider indexes, clothing ids, or ChaControl method signatures. Read the card, `illusion-forge sliders`, or the live bridge.
-- Named face sliders belong to Honey Select 2. Koikatsu face edits use a numeric index inside that card's face length. The only named body slider is Koikatsu `height` (`shapeValueBody` index 0).
+- Every face and body slider of both games has a name: `illusion-forge sliders --game kk|hs2`, read from the games' own enums. The two games order them differently, so a spec or a bridge payload that uses names carries `"game"`. Values outside 0..1 are normal on community cards and are written as given.
 - Honey Select 2 coordinate bytes are passed through. Do not parse them with the Koikatsu outfit reader.
 - Do not launch the game and do not copy the DLL in as part of a test.
 - `visual_checked` stays false until a person has looked at a maker screenshot from a run that this forge started.

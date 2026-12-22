@@ -8,6 +8,7 @@
     "game": {"enum": ["kk", "hs2"]},
     "face_sliders": {"type": "object"},
     "body_sliders": {"type": "object"},
+    "fields": {"type": "object"},
     "hair_color": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 4},
     "eye_color": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 4},
     "eyebrow_color": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 4},
@@ -33,5 +34,5 @@
     "unmapped": {"type": "array"},
     "notes": {"type": "array", "items": {"type": "string"}}
   },
-  "description": "face_sliders values are 0..1. Honey Select 2 accepts the names in data/hs2_face_sliders.json. Koikatsu accepts numeric face indexes only. body_sliders.height is Koikatsu shapeValueBody[0]. Other body keys must be numeric indexes. clothes ids are not inferred from words."
+  "description": "face_sliders and body_sliders take slider names (illusion-forge sliders) or numeric indexes; 0..1 is the stock range and values outside it are kept. fields sets any other stored face, body, hair or parameter value by dotted path (illusion-forge inspect <card> --fields). clothes ids are not inferred from words."
 }

@@ -16,32 +16,36 @@ from illusionforge.cards.apply import apply_to_file, atomic_write
 from illusionforge.cards.edit import apply_spec
 from illusionforge.cards.load import load_card
 from illusionforge.library.index import load_index
-from illusionforge.library.match import rank
+from illusionforge.library.match import no_match, rank
 from illusionforge.logutil import debug
 from illusionforge.paths import forge_root
-from illusionforge.spec.sliders import face_name_index
+from illusionforge.spec.sliders import resolve
 
 MAX_COUNT = 20
 
 
+# Body phrases that name a size outright; every other phrase is a move from the base card.
+_ABSOLUTE = {"height", "bustsize"}
+
+
 def spec_on_base(spec: dict[str, Any], summary: dict[str, Any]) -> dict[str, Any]:
-    """Rewrite absolute phrase-table face values into deltas on this card."""
+    """Rewrite phrase-table values, which start at 0.5, into moves on this card."""
     adjusted = dict(spec)
-    shape = summary.get("face_shape") or []
-    names = face_name_index() if summary.get("game") == "hs2" else {}
-    face: dict[str, float] = {}
-    for key, raw in (spec.get("face_sliders") or {}).items():
-        if str(key) in names:
-            index = names[str(key)]
-        elif isinstance(key, int) or (isinstance(key, str) and str(key).lstrip("-").isdigit()):
-            index = int(key)
-        else:
-            continue
-        if index < 0 or index >= len(shape):
-            continue
-        delta = float(raw) - 0.5
-        face[str(index)] = max(0.0, min(1.0, float(shape[index]) + delta))
-    adjusted["face_sliders"] = face
+    game = str(summary.get("game"))
+    for part in ("face", "body"):
+        shape = summary.get(f"{part}_shape") or []
+        moved: dict[str, float] = {}
+        for key, raw in (spec.get(f"{part}_sliders") or {}).items():
+            if part == "body" and str(key).casefold() in _ABSOLUTE:
+                moved[str(key)] = float(raw)
+                continue
+            index = resolve(game, part, key)
+            if index is None or index < 0 or index >= len(shape):
+                continue
+            base = float(shape[index])
+            # Stay in the stock range, but never pull back a base card that is already past it.
+            moved[str(index)] = max(min(0.0, base), min(max(1.0, base), base + float(raw) - 0.5))
+        adjusted[f"{part}_sliders"] = moved
     if spec.get("sex") is not None and spec.get("sex") == summary.get("sex"):
         adjusted["sex"] = None
     name = spec.get("name") or {}
@@ -96,13 +100,14 @@ def _apply_hit(
         "confident": ranked["confident"],
         "fullname": hit.get("fullname") or "",
         "searched": ranked["searched"],
+        "unmatched_words": ranked["unmatched_words"],
     }
     report["alternatives"] = [
         {"path": other["path"], "score": other["score"], "fullname": other.get("fullname") or "", "reasons": other["reasons"]}
         for other in ranked["hits"][1:4]
     ]
     notes = list(report.get("notes") or [])
-    notes.append("The base is a library card. Face phrases are added to that card's sliders. Its outfit is kept.")
+    notes.append("The base is a library card. Face and body phrases are added to that card's sliders. Its outfit is kept.")
     notes.append("Clothing words are not turned into item ids.")
     if not ranked["confident"]:
         notes.append("No character name or type matched. The card is the nearest sex, color, or height hit.")
@@ -136,7 +141,7 @@ def make_from_prompt(
     ranked = rank(prompt, cards, index.get("personality_labels") or {}, game=game, limit=limit)
     hits = ranked["hits"]
     if not hits:
-        raise ValueError(f"no library card matched; searched {ranked['searched']} {ranked['game']} cards")
+        raise no_match(prompt, ranked)
     return _apply_hit(hits[0], ranked, dest, approve_gamedir=approve_gamedir, dry_run=dry_run, roots=roots)
 
 
@@ -165,6 +170,8 @@ def make_many_from_prompt(
         raise ValueError("no card index; run illusionforge index")
     ranked = rank(prompt, cards, index.get("personality_labels") or {}, game=game, limit=count)
     hits = ranked["hits"]
+    if not hits:
+        raise no_match(prompt, ranked)
     if len(hits) < count:
         raise ValueError(
             f"only {len(hits)} distinct library cards matched; asked for {count} variants "

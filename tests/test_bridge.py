@@ -12,13 +12,18 @@ from illusionforge.bridge.client import exchange, prepare_payload
 
 class BridgeClientTests(unittest.TestCase):
     def test_face_names_become_indexes(self) -> None:
-        payload = prepare_payload({"op": "apply", "face_sliders": {"face_width": 0.75, "3": 0.2, "nope": 0.1}})
+        payload = prepare_payload({"op": "apply", "game": "hs2", "body_sliders": {"BustSize": 0.9},
+                                   "face_sliders": {"face_width": 0.75, "3": 0.2, "nope": 0.1}})
+        self.assertEqual(payload["body_sliders"], {"1": 0.9})
         self.assertEqual(payload["face_sliders"]["0"], 0.75)
         self.assertEqual(payload["face_sliders"]["3"], 0.2)
         self.assertEqual(payload["face_sliders"]["nope"], 0.1)
         self.assertNotIn("face_width", payload["face_sliders"])
         ping = {"op": "ping", "face_sliders": {"face_width": 1}}
         self.assertIs(prepare_payload(ping), ping)
+        # BustSize is 4 on Koikatsu and 1 on Honey Select 2: a guess would move the wrong slider.
+        with self.assertRaises(ValueError):
+            prepare_payload({"op": "apply", "body_sliders": {"BustSize": 0.9}})
 
     def test_refuses_remote_host(self) -> None:
         with self.assertRaises(ValueError):
