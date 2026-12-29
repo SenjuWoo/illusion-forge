@@ -12,6 +12,7 @@ from typing import Any
 
 from kkloader import KoikatuCharaData
 
+from illusionforge.cards.resolver import drop_rows
 from illusionforge.logutil import debug
 
 
@@ -63,6 +64,15 @@ class KkCard:
     def edit_parameter(self) -> dict[str, Any]:
         self.dirty.add("Parameter")
         return self.peek_parameter()
+
+    def release_item(self, wanted: str) -> list[str]:
+        """Drop the mod loader's row for one item, so an id edited on the card is the one that loads."""
+        if "KKEx" not in getattr(self.kc, "blockdata", []):
+            return []
+        gone = drop_rows(self.kc["KKEx"].data, wanted)
+        if gone:
+            self.dirty.add("KKEx")
+        return gone
 
     def set_kk_clothes_id(self, slot: int, cloth_id: int) -> None:
         """Set one clothing part id. The slot must already exist on outfit 0."""

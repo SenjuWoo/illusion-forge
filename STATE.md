@@ -1,8 +1,10 @@
 # State
 
+Latest change, 1.3.1 (2026-12-29): see the top of `CHANGELOG.md`; evidence in `QUALITY.md`. The open rows of the audit of that day are in the bundle's `PLAN.md` (T01).
+
 Current truth only. History is in `CHANGELOG.md` and git.
 
-- Version: 1.3.0 (`VERSION`, `src/illusionforge/__init__.py`, `pyproject.toml`), committed locally, not pushed, tagged or installed yet.
+- Version: 1.3.1 (`VERSION`, `src/illusionforge/__init__.py`, `pyproject.toml`), committed locally, not pushed, tagged or installed yet.
 - Last known good release: 1.2.1, tag `v1.2.1` on `53e3688` (assets: wheel, sdist, `SHA256SUMS.txt`). `plugins/` is unchanged since 1.0.2, so 1.3.0 needs no maker-bridge zip.
 - What works: card sniff/read/write for both games, every face and body slider by name, any stored field through `fields`, the phrase compiler, library index/match/make/describe, export and install-card behind `--approve-gamedir`, the stdio MCP server, `plan`, `verify`, and doctor with forge health, warnings and skill drift.
 - Game folders come from environment variables, `illusionforge.local.json`, or a Steam library. The card index in `local/indexes` is a cache; `illusion-forge index` rebuilds it (cache version 3 since 1.3.0; about 7 s for 2,400 cards).

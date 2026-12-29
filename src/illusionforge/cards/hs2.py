@@ -14,8 +14,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import msgpack
 from kkloader.KoikatuCharaData import BlockData, Custom
-from kkloader.funcs import read_lstinfo_blocks, write_lstinfo_blocks
+from kkloader.funcs import msg_pack_kkex, read_lstinfo_blocks, write_lstinfo_blocks
 
 from illusionforge.cards.binary import (
     read_7bit_string,
@@ -25,6 +26,7 @@ from illusionforge.cards.binary import (
     write_byte_string,
 )
 from illusionforge.cards.edit import eye_color
+from illusionforge.cards.resolver import drop_rows
 from illusionforge.cards.sniff import png_end
 from illusionforge.logutil import debug
 
@@ -145,6 +147,18 @@ class Hs2Card:
         write_7bit_string(stream, self.user_id)
         write_7bit_string(stream, self.data_id)
         return stream.getvalue()
+
+    def release_item(self, wanted: str) -> list[str]:
+        """Drop the mod loader's row for one item, so an id edited on the card is the one that loads."""
+        raw = self.blocks.get("KKEx")
+        if raw is None or not raw.data:
+            return []
+        extended = msgpack.unpackb(raw.data, raw=False, strict_map_key=False)
+        gone = drop_rows(extended, wanted)
+        if gone:
+            self.blocks["KKEx"] = RawBlock("KKEx", msg_pack_kkex(extended)[0], raw.version)
+            self.dirty.add("KKEx")
+        return gone
 
     def save_bytes(self) -> bytes:
         if not self.dirty:

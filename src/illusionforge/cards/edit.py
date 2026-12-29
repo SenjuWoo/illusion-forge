@@ -7,8 +7,10 @@ field is reported in ``skipped`` and left unchanged. Nothing here writes a file.
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
+from illusionforge.cards.resolver import HAIR, KK_CLOTHES
 from illusionforge.logutil import debug
 from illusionforge.spec.sliders import resolve
 
@@ -112,6 +114,12 @@ def _same_kind(current: Any, value: Any) -> Any:
     raise TypeError(f"the card stores {current!r}; pass the same kind of value")
 
 
+def _released(card: Any, wanted: str, entry: dict[str, Any]) -> None:
+    gone = card.release_item(wanted)
+    if gone:
+        entry["replaced_mod_item"] = ", ".join(sorted(set(gone)))
+
+
 def _apply_fields(card: Any, fields: dict[str, Any], applied: list[dict[str, Any]], skipped: list[dict[str, Any]]) -> None:
     """Set any existing face, body, hair or parameter field by dotted path."""
     for path, raw in fields.items():
@@ -132,7 +140,13 @@ def _apply_fields(card: Any, fields: dict[str, Any], applied: list[dict[str, Any
                     value = _same_kind(holder[key], raw)
                     getattr(card, f"edit_{section}")()
                     holder[key] = value
-                    applied.append({"field": path, "value": value})
+                    entry = {"field": path, "value": value}
+                    slot = re.fullmatch(r"hair\.parts\.([0-3])\.id", str(path))
+                    if slot:
+                        if card.game == "hs2" and isinstance(holder.get("bundleId"), int):
+                            holder["bundleId"] = value      # the loader reads both
+                        _released(card, f"ChaFileHair.{HAIR[int(slot[1])]}", entry)
+                    applied.append(entry)
                 else:
                     holder = holder[key]
         except (KeyError, TypeError, ValueError) as exc:
@@ -286,7 +300,10 @@ def apply_spec(card: Any, spec: dict[str, Any]) -> dict[str, Any]:
                 cloth_id = int(item["id"])
                 try:
                     card.set_kk_clothes_id(slot, cloth_id)
-                    applied.append({"field": f"clothes[{slot}].id", "value": cloth_id})
+                    entry = {"field": f"clothes[{slot}].id", "value": cloth_id}
+                    if slot < len(KK_CLOTHES):
+                        _released(card, f"outfit0.ChaFileClothes.{KK_CLOTHES[slot]}", entry)
+                    applied.append(entry)
                 except (IndexError, KeyError, TypeError, ValueError) as exc:
                     skipped.append({"field": f"clothes[{slot}]", "reason": str(exc)})
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Fixed: a hair or clothing id set by hand was written to the card, reported as applied, and undone by the game on loading. The mod loader keeps its own record of the modded item and restores it; that record is now removed for the item you change, in Koikatsu and Honey Select 2. The answer names the mod item it replaced.
+
 ## 1.3.0
 
 - Ordinary descriptions work. `make "koikatsu woman with long red hair, huge breasts and pale skin"` used to end in "no library card matched", because words such as long, huge or breasts were searched as character names. Descriptions no longer count as names, words about looks and clothes are optional hits, and a name that really is not installed gives an error that names the word and the command to run without it. `match` and `make` list words that had no effect in `unmatched_words`.
